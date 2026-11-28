@@ -3,14 +3,12 @@ package com.senac.viajaapi;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,7 +17,6 @@ import java.util.function.Function;
 @Service
 public class JwtService {
     private final UserRepository users;
-    private SecretKey signingKey;
     public JwtService(UserRepository users){this.users=users;}
 
     @Value("${viaja.jwt.secret:}")
@@ -28,20 +25,9 @@ public class JwtService {
     @Value("${viaja.jwt.expiration:86400000}")
     private long expiration;
 
-    @PostConstruct
-    void initializeSigningKey() {
-        byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
-        if (secretKey.isBlank()) {
-            keyBytes = new byte[32];
-            new SecureRandom().nextBytes(keyBytes);
-        } else if (keyBytes.length < 32) {
-            throw new IllegalStateException("JWT signing key must have at least 32 bytes");
-        }
-        signingKey = Keys.hmacShaKeyFor(keyBytes);
-    }
-
     private SecretKey getSignInKey() {
-        return signingKey;
+        if(secretKey.isBlank() || secretKey.equals("viaja-secreto-do-projeto-integrador-4-semestre-2026") || secretKey.getBytes(StandardCharsets.UTF_8).length<32)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"JWT signing key not configured");
+        return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
 
     public String extractUsername(String token) {
