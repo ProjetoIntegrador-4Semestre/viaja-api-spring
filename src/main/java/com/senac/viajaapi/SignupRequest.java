@@ -2,8 +2,15 @@ package com.senac.viajaapi;
 
 public class SignupRequest {
 
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Size(max=120)
     private String name;
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Email
+    @jakarta.validation.constraints.Size(max=254)
     private String email;
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Size(min=8,max=72)
     private String senha;
 
     public SignupRequest() {

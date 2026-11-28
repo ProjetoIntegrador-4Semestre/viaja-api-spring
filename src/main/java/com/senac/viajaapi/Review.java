@@ -10,7 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-@Table(name = "reviews")
+@Table(name = "reviews", uniqueConstraints = @jakarta.persistence.UniqueConstraint(columnNames={"local_id","user_id"}))
 @Entity
 public class Review {
 
@@ -22,6 +22,11 @@ public class Review {
     private Long localId;
 
     private Integer rating;
+    @Column(name="user_id")
+    private Long userId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Long getUserId(){return userId;}
+    public void setUserId(Long value){userId=value;}
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

@@ -10,6 +10,7 @@ import java.util.List;
 
 @Repository
 public interface TripMemoRepository extends JpaRepository<TripMemo, Long> {
+    java.util.Optional<TripMemo> findByTripIdAndRequestId(Long tripId, String requestId);
 
     @Query("select m from TripMemo m where m.tripId = ?1 and m.localId = ?2")
     List<TripMemo> findByTripIdAndLocalId(Long tripId, Long localId);

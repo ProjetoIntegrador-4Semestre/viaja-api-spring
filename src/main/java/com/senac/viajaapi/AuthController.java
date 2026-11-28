@@ -67,14 +67,15 @@ public class AuthController {
     )
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse> signup(@Valid @RequestBody SignupRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if(request.getSenha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)throw new IllegalArgumentException("Password exceeds 72 UTF-8 bytes");
+        if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase(java.util.Locale.ROOT))) {
             return ResponseEntity.badRequest()
                     .body(new ApiResponse("erro", "Email já cadastrado"));
         }
 
         User usuario = new User(
                 request.getName(),
-                request.getEmail(),
+                request.getEmail().trim().toLowerCase(java.util.Locale.ROOT),
                 passwordEncoder.encode(request.getSenha()),
                 "tourism",
                 LocalDateTime.now(),
@@ -87,18 +88,19 @@ public class AuthController {
     }
 
     private ResponseEntity<LoginResponse> authenticate(LoginRequest request) {
+        String email = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getSenha())
+                new UsernamePasswordAuthenticationToken(email, request.getSenha())
         );
 
         UserDetails userDetails = org.springframework.security.core.userdetails.User
-                .withUsername(request.getEmail())
+                .withUsername(email)
                 .password("")
                 .authorities("ROLE_USER")
                 .build();
         String token = jwtService.generateToken(userDetails);
 
-        User usuario = userRepository.findByEmail(request.getEmail())
+        User usuario = userRepository.findByEmail(email)
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         UserResponse userResponse = new UserResponse(

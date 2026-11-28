@@ -25,6 +25,7 @@ public class TripLocal {
     @Column(name = "day_order")
     private Integer day;
 
+    @Column(length = 4000)
     private String note;
 
     @Column(name = "scheduled_time")

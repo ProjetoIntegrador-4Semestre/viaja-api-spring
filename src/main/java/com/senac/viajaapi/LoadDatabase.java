@@ -14,6 +14,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "viaja.seed.enabled", havingValue = "true", matchIfMissing = true)
 public class LoadDatabase {
 
     private static final Logger log = LoggerFactory.getLogger(LoadDatabase.class);

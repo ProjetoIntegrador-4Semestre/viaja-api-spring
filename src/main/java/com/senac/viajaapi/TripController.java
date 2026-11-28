@@ -41,10 +41,12 @@ public class TripController {
     private final TripNoteRepository noteRepository;
     private final TripMemoRepository memoRepository;
     private final MediaRepository mediaRepository;
+    private final TripChecklistRepository checklist;
+    private final TripExpenseRepository expenses;
     private final TripModelAssembler assembler;
     private final org.springframework.data.web.PagedResourcesAssembler<Trip> pagedResourcesAssembler;
 
-    public TripController(TripRepository repository, UserRepository userRepository, CityRepository cityRepository, TripLocalRepository stopRepository, TripNoteRepository noteRepository, TripMemoRepository memoRepository, MediaRepository mediaRepository, TripModelAssembler assembler,
+    public TripController(TripRepository repository, UserRepository userRepository, CityRepository cityRepository, TripLocalRepository stopRepository, TripNoteRepository noteRepository, TripMemoRepository memoRepository, MediaRepository mediaRepository, TripChecklistRepository checklist, TripExpenseRepository expenses, TripModelAssembler assembler,
             org.springframework.data.web.PagedResourcesAssembler<Trip> pagedResourcesAssembler) {
         this.repository = repository;
         this.userRepository = userRepository;
@@ -53,6 +55,8 @@ public class TripController {
         this.noteRepository = noteRepository;
         this.memoRepository = memoRepository;
         this.mediaRepository = mediaRepository;
+        this.checklist = checklist;
+        this.expenses = expenses;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
     }
@@ -118,14 +122,27 @@ public class TripController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Viagem atualizada com sucesso")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Viagem nao encontrada para o id informado")
     @PutMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<EntityModel<Trip>> updateTrip(
             @Parameter(description = "Identificador numerico da viagem a ser atualizada") @PathVariable Long id,
             @RequestBody @Valid TripRequest request) {
-        Trip viagem = repository.findById(id)
+        Trip viagem = repository.findForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Viagem nao encontrada com ID: " + id));
         requireUser(viagem.getUserId());
         if (request.getUserId() != null) requireUser(request.getUserId());
         validate(request);
+        var currentStops = stopRepository.findById_TripIdOrderByDayAscOrderIndexAsc(id);
+        if (!java.util.Objects.equals(viagem.getCityId(), request.getCityId()) && !currentStops.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Remove stops before changing city");
+        }
+        LocalDate start = date(request.getStartDate());
+        LocalDate end = date(request.getEndDate());
+        if (start != null && end != null) {
+            long days = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
+            if (currentStops.stream().anyMatch(stop -> stop.getDay() > days)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Trip dates would hide itinerary days");
+            }
+        }
         viagem.setCityId(request.getCityId());
         viagem.setUpdatedAt(java.time.LocalDateTime.now());
         viagem.setName(request.getName().trim());
@@ -145,8 +162,10 @@ public class TripController {
     @org.springframework.transaction.annotation.Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteTrip(@Parameter(description = "Identificador numerico da viagem a ser excluída") @PathVariable Long id) {
-        Trip trip = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip does not exist"));
+        Trip trip = repository.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip does not exist"));
         requireUser(trip.getUserId());
+        expenses.deleteByTripId(id);
+        checklist.deleteByTripId(id);
         memoRepository.deleteByTripId(id);
         noteRepository.deleteByTripId(id);
         stopRepository.deleteById_TripId(id);
