@@ -102,7 +102,7 @@ public class AuthController {
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         UserResponse userResponse = new UserResponse(
-                usuario.getId(), usuario.getEmail(), usuario.getName(), usuario.getDefaultMode()
+                usuario.getId(), usuario.getEmail(), usuario.getName(), usuario.getDefaultMode(), usuario.getPreferenceLevel()
         );
 
         LoginResponse response = new LoginResponse("ok", "Login realizado com sucesso", userResponse);

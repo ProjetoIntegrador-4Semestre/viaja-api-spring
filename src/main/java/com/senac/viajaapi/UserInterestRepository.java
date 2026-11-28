@@ -10,6 +10,8 @@ public interface UserInterestRepository extends JpaRepository<UserInterest, User
 
     Page<UserInterest> findById_UserId(Long userId, Pageable pageable);
 
+    java.util.List<UserInterest> findAllById_UserId(Long userId);
+
     boolean existsByUserIdAndInterestId(Long userId, Long interestId);
 
     void deleteByUserIdAndInterestId(Long userId, Long interestId);

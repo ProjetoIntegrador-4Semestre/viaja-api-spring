@@ -31,8 +31,29 @@ public class GooglePlaceMapper {
         response.setPhone(place.nationalPhoneNumber());
         response.setOpeningHours(openingHours(place.regularOpeningHours()));
         response.setGoogleMapsUri(place.googleMapsUri());
-        if (place.photos() != null && !place.photos().isEmpty()) response.setPhotoName(place.photos().get(0).name());
+        response.setCity(component(place, List.of("locality", "postal_town", "administrative_area_level_2"), false));
+        response.setState(component(place, List.of("administrative_area_level_1"), true));
+        response.setCountry(component(place, List.of("country"), false));
+        if (place.photos() != null && !place.photos().isEmpty()) {
+            GooglePhoto photo = place.photos().get(0);
+            response.setPhotoName(photo.name());
+            if (photo.authorAttributions() != null && !photo.authorAttributions().isEmpty()) {
+                GoogleAuthorAttribution attribution = photo.authorAttributions().get(0);
+                response.setPhotoAttribution(attribution.displayName());
+                response.setPhotoAttributionUri(attribution.uri());
+            }
+        }
         return response;
+    }
+
+    private String component(GooglePlace place, List<String> acceptedTypes, boolean preferShortText) {
+        if (place.addressComponents() == null) return null;
+        return place.addressComponents().stream()
+                .filter(item -> item.types() != null && item.types().stream().anyMatch(acceptedTypes::contains))
+                .map(item -> preferShortText && item.shortText() != null ? item.shortText() : item.longText())
+                .filter(value -> value != null && !value.isBlank())
+                .findFirst()
+                .orElse(null);
     }
 
     private List<String> categories(GooglePlace place) {

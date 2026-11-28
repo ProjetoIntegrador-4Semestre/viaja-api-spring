@@ -18,8 +18,8 @@ import org.springframework.http.HttpStatus;
 @Component
 public class GooglePlacesClient {
 
-    private static final String SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.rating,places.userRatingCount,places.priceLevel,places.regularOpeningHours,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.editorialSummary,places.photos";
-    private static final String DETAILS_FIELDS = "id,displayName,formattedAddress,location,primaryType,types,rating,userRatingCount,priceLevel,regularOpeningHours,nationalPhoneNumber,websiteUri,googleMapsUri,editorialSummary,photos";
+    private static final String SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.primaryType,places.types,places.rating,places.userRatingCount,places.priceLevel,places.regularOpeningHours,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.editorialSummary,places.photos";
+    private static final String DETAILS_FIELDS = "id,displayName,formattedAddress,addressComponents,location,primaryType,types,rating,userRatingCount,priceLevel,regularOpeningHours,nationalPhoneNumber,websiteUri,googleMapsUri,editorialSummary,photos";
 
     private final String apiKey;
     private final RestClient client;

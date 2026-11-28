@@ -22,6 +22,11 @@ public class PlaceResponse {
     private String openingHours;
     private String googleMapsUri;
     private String photoName;
+    private String city;
+    private String state;
+    private String country;
+    private String photoAttribution;
+    private String photoAttributionUri;
     private String priceHint;
     private String photoUrl;
     private Boolean openNow;
@@ -82,6 +87,16 @@ public class PlaceResponse {
     public void setGoogleMapsUri(String googleMapsUri) { this.googleMapsUri = googleMapsUri; }
     public String getPhotoName() { return photoName; }
     public void setPhotoName(String photoName) { this.photoName = photoName; }
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
+    public String getState() { return state; }
+    public void setState(String state) { this.state = state; }
+    public String getCountry() { return country; }
+    public void setCountry(String country) { this.country = country; }
+    public String getPhotoAttribution() { return photoAttribution; }
+    public void setPhotoAttribution(String photoAttribution) { this.photoAttribution = photoAttribution; }
+    public String getPhotoAttributionUri() { return photoAttributionUri; }
+    public void setPhotoAttributionUri(String photoAttributionUri) { this.photoAttributionUri = photoAttributionUri; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

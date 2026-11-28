@@ -9,6 +9,7 @@ record GooglePlace(
         String id,
         GoogleText displayName,
         String formattedAddress,
+        List<GoogleAddressComponent> addressComponents,
         GoogleLocation location,
         String primaryType,
         List<String> types,
@@ -32,7 +33,13 @@ record GoogleLocation(Double latitude, Double longitude) {
 record GoogleOpeningHours(Boolean openNow, List<String> weekdayDescriptions) {
 }
 
-record GooglePhoto(String name, Integer widthPx, Integer heightPx) {
+record GoogleAddressComponent(String longText, String shortText, List<String> types) {
+}
+
+record GoogleAuthorAttribution(String displayName, String uri, String photoUri) {
+}
+
+record GooglePhoto(String name, Integer widthPx, Integer heightPx, List<GoogleAuthorAttribution> authorAttributions) {
 }
 
 record GooglePhotoMedia(String photoUri) {

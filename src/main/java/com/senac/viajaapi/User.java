@@ -41,6 +41,9 @@ public class User {
     @Column(name = "default_mode")
     private String defaultMode;
 
+    @Column(name = "preference_level")
+    private Integer preferenceLevel;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -55,6 +58,7 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.defaultMode = defaultMode;
+        this.preferenceLevel = "work".equals(defaultMode) ? 100 : 0;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -80,6 +84,8 @@ public class User {
     public void setGoogleId(String googleId) { this.googleId = googleId; }
     public String getDefaultMode() { return defaultMode; }
     public void setDefaultMode(String defaultMode) { this.defaultMode = defaultMode; }
+    public Integer getPreferenceLevel() { return preferenceLevel; }
+    public void setPreferenceLevel(Integer preferenceLevel) { this.preferenceLevel = preferenceLevel; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
