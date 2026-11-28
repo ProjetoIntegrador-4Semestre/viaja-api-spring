@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 
 @SpringBootTest
 class ApplicationStartupTest {
@@ -12,10 +13,33 @@ class ApplicationStartupTest {
     @Autowired
     private LocalRepository localRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private TripRepository tripRepository;
+
+    @Autowired
+    private TripLocalRepository tripLocalRepository;
+
+    @Autowired
+    private SavedLocalRepository savedLocalRepository;
+
     @Test
     void loadsSeedAndBrazilCatalogUsingCanonicalSources() {
         assertThat(localRepository.findAll())
-                .hasSize(69)
+                .hasSize(76)
                 .allMatch(local -> local.getSource() == LocalSource.MOCK);
+    }
+
+    @Test
+    void loadsRichDemoDataForRafael() {
+        User rafael = userRepository.findByEmail("rafael@email.com").orElseThrow();
+        var trips = tripRepository.findByUserId(rafael.getId(), Pageable.unpaged()).getContent();
+
+        assertThat(trips).hasSize(8);
+        assertThat(trips).allSatisfy(trip -> assertThat(
+                tripLocalRepository.findById_TripIdOrderByDayAscOrderIndexAsc(trip.getId())).hasSize(3));
+        assertThat(savedLocalRepository.findByUserId(rafael.getId(), Pageable.unpaged()).getContent()).hasSize(12);
     }
 }

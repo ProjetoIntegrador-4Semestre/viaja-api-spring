@@ -2,7 +2,7 @@
 
 A API do Viajá é o servidor do app Android. Ela responde às buscas no catálogo de destinos, autentica quem entra no app e guarda os lugares salvos e os roteiros de cada conta. [Repositório do app Android](https://github.com/ProjetoIntegrador-4Semestre/ViaJa).
 
-O servidor usa Java e Spring Boot. Os dados são acessados via Spring Data JPA e, no ambiente local padrão, ficam em um banco H2 em memória. Ao iniciar com o banco vazio, a API carrega cidades, lugares e uma conta de demonstração para que o app possa ser testado logo depois de instalado.
+O servidor usa Java e Spring Boot. Os dados são acessados via Spring Data JPA e, no ambiente local padrão, ficam em um banco H2 em memória. Ao iniciar com o banco vazio, a API carrega cidades, lugares e contas de demonstração para que o app possa ser testado logo depois de instalado. A conta `rafael@email.com` recebe oito viagens com três paradas cada, lugares salvos, interesses e anotações; todos esses registros usam o catálogo demonstrativo e não fazem chamadas ao Google.
 
 Os lugares usam um modelo comum para qualquer origem de dados. O catálogo demonstrativo é servido pelo provider `mock`, selecionado por padrão. A variável `VIAJA_LOCALS_PROVIDER` permite escolher outro provider disponível sem mudar os contratos consumidos pelo app.
 
