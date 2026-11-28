@@ -11,7 +11,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 @Configuration
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "viaja.seed.enabled", havingValue = "true", matchIfMissing = true)
@@ -28,6 +30,7 @@ public class LoadDatabase {
             ReviewRepository reviewRepository, SubscriptionRepository subscriptionRepository,
             SavedLocalRepository savedLocalRepository, MediaRepository mediaRepository,
             TripMemoRepository tripMemoRepository, TripNoteRepository tripNoteRepository,
+            TripChecklistRepository tripChecklistRepository, TripExpenseRepository tripExpenseRepository,
             PasswordEncoder passwordEncoder) {
 
         return args -> {
@@ -173,6 +176,12 @@ public class LoadDatabase {
             saveTripDetails(tripNoteRepository, tripMemoRepository, tripLocalRepository, ouroPretoTrip,
                     "Usar calçados confortáveis para as ladeiras e dividir as igrejas por região.", "Começar o passeio cedo.", now);
 
+            List<Trip> rafaelTrips = List.of(rioTrip, salvadorTrip, recifeTrip, brasiliaTrip,
+                    curitibaTrip, fozTrip, gramadoTrip, ouroPretoTrip);
+            for (int index = 0; index < rafaelTrips.size(); index++) {
+                saveTripPlanning(tripChecklistRepository, tripExpenseRepository, rafaelTrips.get(index), index);
+            }
+
             log.info("Seed concluído com catálogo demonstrativo e dados completos para a conta de Rafael");
         };
     }
@@ -227,5 +236,32 @@ public class LoadDatabase {
         noteRepository.save(new TripNote(trip.getId(), note, now));
         TripLocal firstStop = tripLocalRepository.findById_TripIdOrderByDayAscOrderIndexAsc(trip.getId()).get(0);
         memoRepository.save(new TripMemo(trip.getId(), firstStop.getLocalId(), memo, now));
+    }
+
+    private static void saveTripPlanning(TripChecklistRepository checklistRepository,
+            TripExpenseRepository expenseRepository, Trip trip, int index) {
+        List<String> labels = List.of("Conferir documentos", "Separar itens para a viagem", "Revisar reservas e horários");
+        for (int item = 0; item < labels.size(); item++) {
+            String id = stableId(trip.getId(), "checklist", item);
+            checklistRepository.save(new TripChecklistItem(id, trip, labels.get(item),
+                    "completed".equals(trip.getStatus()) || item == 0 && "active".equals(trip.getStatus())));
+        }
+        List<String> descriptions = List.of("Hospedagem", "Alimentação", "Transporte local");
+        List<String> categories = List.of("lodging", "food", "transport");
+        long base = 18000L + index * 2500L;
+        for (int item = 0; item < descriptions.size(); item++) {
+            TripExpense expense = new TripExpense(stableId(trip.getId(), "expense", item), trip);
+            expense.setDescription(descriptions.get(item));
+            expense.setAmountCents(base + item * 7300L);
+            expense.setExpenseDate(trip.getStartDate().plusDays(Math.min(item, 2)));
+            expense.setCategory(categories.get(item));
+            expense.setReimbursement(trip.getMode().equals("work") && item == 2 ? "pending" : "none");
+            expenseRepository.save(expense);
+        }
+    }
+
+    private static String stableId(Long tripId, String resource, int index) {
+        return UUID.nameUUIDFromBytes((tripId + ":" + resource + ":" + index)
+                .getBytes(StandardCharsets.UTF_8)).toString();
     }
 }
