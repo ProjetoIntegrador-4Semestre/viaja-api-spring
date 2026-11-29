@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <title>API Viajá | Swagger</title>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap">
+  <link rel="stylesheet" href="./swagger-ui.css">
+  <link rel="stylesheet" href="../static/swagger-brand/viaja.css?v=2">
+</head>
+<body>
+  <header class="viaja-header">
+    <img src="../static/swagger-brand/viaja-header.png" alt="Viajá" width="360" height="88">
+  </header>
+  <main id="swagger-ui"></main>
+  <script>
+    const page = document.documentElement;
+    const lightTheme = new MutationObserver(() => {
+      if (page.classList.contains('dark-mode')) {
+        lightTheme.disconnect();
+        page.classList.remove('dark-mode');
+      }
+    });
+    lightTheme.observe(page, { attributes: true, attributeFilter: ['class'] });
+  </script>
+  <script src="./swagger-ui-bundle.js"></script>
+  <script src="./swagger-ui-standalone-preset.js"></script>
+  <script src="./swagger-initializer.js"></script>
+</body>
+</html>
