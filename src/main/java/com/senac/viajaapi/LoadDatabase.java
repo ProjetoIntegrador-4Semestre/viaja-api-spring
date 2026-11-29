@@ -27,7 +27,7 @@ public class LoadDatabase {
             InterestRepository interestRepository, LocalRepository localRepository,
             LocalInterestRepository localInterestRepository, UserInterestRepository userInterestRepository,
             TripRepository tripRepository, TripLocalRepository tripLocalRepository,
-            ReviewRepository reviewRepository, SubscriptionRepository subscriptionRepository,
+            ReviewRepository reviewRepository,
             SavedLocalRepository savedLocalRepository, MediaRepository mediaRepository,
             TripMemoRepository tripMemoRepository, TripNoteRepository tripNoteRepository,
             TripChecklistRepository tripChecklistRepository, TripExpenseRepository tripExpenseRepository,
@@ -152,9 +152,6 @@ public class LoadDatabase {
             reviewRepository.save(new Review(mar.getId(), 5, now));
             reviewRepository.save(new Review(ipanema.getId(), 4, now));
             reviewRepository.save(new Review(sugarloaf.getId(), 5, now));
-
-            subscriptionRepository.save(new Subscription(rafael.getId(), "free", "active", 0,
-                    LocalDate.now(), null, now));
 
             mediaRepository.save(new Media("local", mar.getId(), "https://exemplo.com/mar.jpg", "image", now));
             mediaRepository.save(new Media("trip", rioTrip.getId(), "https://exemplo.com/rio-trip.jpg", "image", now));

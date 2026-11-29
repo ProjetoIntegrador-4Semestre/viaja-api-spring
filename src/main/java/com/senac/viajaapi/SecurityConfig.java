@@ -40,6 +40,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/billing/stripe/webhook").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/billing/stripe/return").permitAll()
+                        .requestMatchers("/subscriptions/**").denyAll()
                         .requestMatchers("/auth/login", "/auth/signup", "/auth/recovery", "/auth/reset", "/auth/google/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/places/**", "/maps/**", "/cities/**", "/interests/**", "/discovery/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/places/import").authenticated()

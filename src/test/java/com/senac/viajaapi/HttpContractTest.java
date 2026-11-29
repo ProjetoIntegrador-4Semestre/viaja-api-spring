@@ -53,6 +53,7 @@ class HttpContractTest {
         http.perform(get("/ai/sessions")).andExpect(status().isUnauthorized());
         http.perform(post("/places").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         http.perform(get("/discovery/places").param("size","0")).andExpect(status().isBadRequest());
+        http.perform(get("/subscriptions").header("Authorization",token)).andExpect(status().isForbidden());
     }
 
     @Test void validationRejectsMalformedSignupAndProfileBeforeWriting() throws Exception {
