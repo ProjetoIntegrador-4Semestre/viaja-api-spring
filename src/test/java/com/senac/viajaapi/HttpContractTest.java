@@ -23,7 +23,8 @@ import tools.jackson.databind.ObjectMapper;
     "spring.datasource.url=jdbc:h2:mem:http-contract","spring.jpa.hibernate.ddl-auto=create-drop",
     "spring.jpa.show-sql=false","spring.h2.console.enabled=false","spring.main.banner-mode=off",
     "logging.level.root=ERROR","viaja.jwt.secret=test-only-http-signing-key-with-more-than-thirty-two-bytes",
-    "viaja.ai.key=","viaja.mail.key=","viaja.google.client-id="
+    "viaja.ai.key=","viaja.mail.key=","viaja.google.client-id=",
+    "viaja.rate-limit.auth-requests-per-minute=100"
 })
 class HttpContractTest {
     @Autowired WebApplicationContext context;
@@ -99,6 +100,15 @@ class HttpContractTest {
         assertArrayEquals(bytes,downloaded.getContentAsByteArray());
         assertTrue(downloaded.getHeader("Content-Disposition").startsWith("attachment"));
         http.perform(get(base+"/receipt")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void swaggerBrandingAndAssetsRemainPublic() throws Exception {
+        var page=http.perform(get("/swagger-ui/index.html")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML)).andReturn().getResponse();
+        assertTrue(page.getContentAsString().contains("API Viajá | Swagger"));
+        assertTrue(page.getContentAsString().contains("Viajá"));
+        http.perform(get("/static/swagger-brand/viaja.css")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("text/css"));
     }
 
     private Trip trip(Long owner,String name) {

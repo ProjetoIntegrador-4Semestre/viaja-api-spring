@@ -45,6 +45,12 @@ O primeiro comando compila, testa e empacota o projeto. O segundo inicia a API n
 
 Use uma chave JWT aleatória diferente em cada ambiente e guarde-a fora do repositório.
 
+As rotas públicas que criam ou recuperam acesso têm limite de dez requisições por minuto e por endereço de cliente. Uma resposta `429` inclui `Retry-After`, permitindo que o app aguarde antes de tentar novamente. Ajuste o limite com `VIAJA_AUTH_RATE_LIMIT_PER_MINUTE` quando necessário.
+
+Em uma implantação atrás de um proxy controlado, como o proxy da plataforma de hospedagem, configure `VIAJA_TRUST_FORWARDED_HEADERS=true` para separar os clientes pelo primeiro endereço válido de `X-Forwarded-For`. Mantenha essa opção desativada quando a API receber tráfego diretamente, pois o cabeçalho poderia ser fornecido pelo próprio cliente.
+
+A API trata repetições no domínio em vez de guardar respostas HTTP em memória. Importação de lugares usa `source` e `sourceId`; notas, memos e mensagens usam identificadores de requisição; roteiro, despesas e checklist usam estado esperado, versão ou UUID; webhooks do Stripe usam o ID do evento. Essas garantias sobrevivem ao reinício quando o perfil persistente está ativo e evitam exigir um cabeçalho especial do Android.
+
 Com o servidor em execução, abra [Swagger UI](http://localhost:18080/swagger-ui/index.html) para explorar as rotas ou consulte o [documento OpenAPI](http://localhost:18080/v3/api-docs). Para testar o login com a conta de demonstração:
 
 ```sh
