@@ -1,7 +1,6 @@
 package com.senac.viajaapi;
 
 import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -32,9 +31,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,
-            @Value("${viaja.rate-limit.auth-requests-per-minute}") int authRequestsPerMinute,
-            @Value("${viaja.rate-limit.trust-forwarded-headers}") boolean trustForwardedHeaders) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -50,14 +47,12 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.PUT, "/places/**", "/cities/**", "/interests/**", "/medias/**").denyAll()
                         .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/places/**", "/cities/**", "/interests/**", "/medias/**").denyAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/h2-console/**").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/static/swagger-brand/**").permitAll()
                         .requestMatchers("/medias/**").denyAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST,"/locals/*/reviews/**").denyAll()
                         .requestMatchers(org.springframework.http.HttpMethod.PUT,"/locals/*/reviews/**").denyAll()
                         .requestMatchers(org.springframework.http.HttpMethod.DELETE,"/locals/*/reviews/**").denyAll()
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(new RateLimitFilter(authRequestsPerMinute, trustForwardedHeaders), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

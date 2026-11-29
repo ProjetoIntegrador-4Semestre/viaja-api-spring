@@ -11,13 +11,16 @@ public class GoogleLoginController {
     private final GoogleOAuthGateway gateway;
     private final UserRepository users;
     private final JwtService jwt;
-    public GoogleLoginController(GoogleAttemptRepository attempts,GoogleOAuthGateway gateway,UserRepository users,JwtService jwt){
+    private final AuthenticationAttemptService authenticationAttempts;
+    public GoogleLoginController(GoogleAttemptRepository attempts,GoogleOAuthGateway gateway,UserRepository users,JwtService jwt,AuthenticationAttemptService authenticationAttempts){
         this.attempts=attempts;
         this.gateway=gateway;
         this.users=users;
         this.jwt=jwt;
+        this.authenticationAttempts=authenticationAttempts;
     }
-    @PostMapping("/start") @Transactional public Start start(){
+    @PostMapping("/start") @Transactional public Start start(jakarta.servlet.http.HttpServletRequest servletRequest){
+        authenticationAttempts.checkGoogleStart(servletRequest);
         if(!gateway.configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Google sign-in unavailable");
         String state=RecoveryController.random(),poll=RecoveryController.random();
         var row=new GoogleAttempt();

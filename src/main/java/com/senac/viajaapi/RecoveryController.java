@@ -16,17 +16,18 @@ public class RecoveryController {
     private final RecoveryTokenRepository tokens;
     private final MailGateway mail;
     private final org.springframework.security.crypto.password.PasswordEncoder passwords;
-    private final Map<String,List<Instant>> attempts=new HashMap<>();
+    private final AuthenticationAttemptService authenticationAttempts;
     private static final ExecutorService DELIVERY=new ThreadPoolExecutor(1,2,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64),r->{
         Thread t=new Thread(r,"viaja-recovery");
         t.setDaemon(true);
         return t;
     },new ThreadPoolExecutor.AbortPolicy());
-    public RecoveryController(UserRepository users,RecoveryTokenRepository tokens,MailGateway mail,org.springframework.security.crypto.password.PasswordEncoder passwords){
+    public RecoveryController(UserRepository users,RecoveryTokenRepository tokens,MailGateway mail,org.springframework.security.crypto.password.PasswordEncoder passwords,AuthenticationAttemptService authenticationAttempts){
         this.users=users;
         this.tokens=tokens;
         this.mail=mail;
         this.passwords=passwords;
+        this.authenticationAttempts=authenticationAttempts;
     }
     public static String hash(String raw){
         try{
@@ -40,16 +41,10 @@ public class RecoveryController {
         new SecureRandom().nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
-    @PostMapping("/recovery") @Transactional public ApiResponse request(@Valid @RequestBody Recovery request){
+    @PostMapping("/recovery") @Transactional public ApiResponse request(@Valid @RequestBody Recovery request,jakarta.servlet.http.HttpServletRequest servletRequest){
         if(!mail.configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Recovery service unavailable");
         String email=request.email().trim().toLowerCase(Locale.ROOT);
-        synchronized(attempts){
-            if(attempts.size()>10000)attempts.clear();
-            var list=attempts.computeIfAbsent(hash(email),k->new ArrayList<>());
-            list.removeIf(t->t.plusSeconds(3600).isBefore(Instant.now()));
-            if(list.size()>=3)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try later");
-            list.add(Instant.now());
-        }
+        authenticationAttempts.checkRecovery(servletRequest,email);
         var user=users.findByEmail(email).orElse(null);
         String raw=random();
         if(user!=null){
@@ -79,7 +74,8 @@ public class RecoveryController {
         else DELIVERY.execute(task);
         return new ApiResponse("ok","Se o endereço estiver cadastrado, você receberá instruções para recuperar o acesso.");
     }
-    @PostMapping("/reset") @Transactional public ApiResponse reset(@Valid @RequestBody Reset request){
+    @PostMapping("/reset") @Transactional public ApiResponse reset(@Valid @RequestBody Reset request,jakarta.servlet.http.HttpServletRequest servletRequest){
+        authenticationAttempts.checkReset(servletRequest);
         if(request.password().getBytes(StandardCharsets.UTF_8).length>72)throw new IllegalArgumentException("Password exceeds 72 UTF-8 bytes");
         var token=tokens.lock(hash(request.token())).orElseThrow(()->new IllegalArgumentException("Invalid or expired code"));
         if(!token.expiresAt.isAfter(Instant.now()))throw new IllegalArgumentException("Invalid or expired code");

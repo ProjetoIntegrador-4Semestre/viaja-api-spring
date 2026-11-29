@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -30,13 +31,16 @@ public class AuthController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuthenticationAttemptService authenticationAttempts;
 
     public AuthController(AuthenticationManager authenticationManager,
-            UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+            UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+            AuthenticationAttemptService authenticationAttempts) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.authenticationAttempts = authenticationAttempts;
     }
 
     @Operation(summary = "Login", description = "Autentica um usuário com email e senha. Gera um token JWT válido por 24 horas, retornado no header Authorization: Bearer <token>. O token deve ser enviado em todas as requisições subsequentes em endpoints protegidos.")
@@ -51,8 +55,18 @@ public class AuthController {
                     examples = @ExampleObject(value = "{ \"email\": \"usuario@email.com\", \"senha\": \"senha123\" }"))
     )
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return authenticate(request);
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest servletRequest) {
+        String email = request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        authenticationAttempts.checkLogin(servletRequest, email);
+        try {
+            ResponseEntity<LoginResponse> response = authenticate(request);
+            authenticationAttempts.recordLoginSuccess(email);
+            return response;
+        } catch (org.springframework.security.core.AuthenticationException exception) {
+            authenticationAttempts.recordLoginFailure(email);
+            throw exception;
+        }
     }
 
     @Operation(summary = "Cadastro de usuário", description = "Cadastra um novo usuário no sistema. A senha e armazenada com hash BCrypt. O modo padrao é definido como 'turismo'.")
@@ -66,7 +80,9 @@ public class AuthController {
                     examples = @ExampleObject(value = "{ \"name\": \"Rafael\", \"email\": \"rafael@email.com\", \"senha\": \"senha123\" }"))
     )
     @PostMapping("/signup")
-    public ResponseEntity<ApiResponse> signup(@Valid @RequestBody SignupRequest request) {
+    public ResponseEntity<ApiResponse> signup(@Valid @RequestBody SignupRequest request,
+            HttpServletRequest servletRequest) {
+        authenticationAttempts.checkSignup(servletRequest);
         if(request.getSenha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)throw new IllegalArgumentException("Password exceeds 72 UTF-8 bytes");
         if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase(java.util.Locale.ROOT))) {
             return ResponseEntity.badRequest()

@@ -100,15 +100,18 @@ class ExperienceIntegrationTest {
                     delivered.add(token);
                 }
             };
-            var recovery=new RecoveryController(users,context.getBean(RecoveryTokenRepository.class),mail,passwords);
-            var response=in(tx,()->recovery.request(new RecoveryController.Recovery(updated.user().email())));
+            var authenticationAttempts=context.getBean(AuthenticationAttemptService.class);
+            var servletRequest=new org.springframework.mock.web.MockHttpServletRequest();
+            servletRequest.setRemoteAddr("198.51.100.20");
+            var recovery=new RecoveryController(users,context.getBean(RecoveryTokenRepository.class),mail,passwords,authenticationAttempts);
+            var response=in(tx,()->recovery.request(new RecoveryController.Recovery(updated.user().email()),servletRequest));
             String token=delivered.poll(2,TimeUnit.SECONDS);
             assertNotNull(token);
-            var unknown=in(tx,()->recovery.request(new RecoveryController.Recovery("unknown@example.invalid")));
+            var unknown=in(tx,()->recovery.request(new RecoveryController.Recovery("unknown@example.invalid"),servletRequest));
             assertEquals(response.getMessage(),unknown.getMessage());
             assertTrue(context.getBean(RecoveryTokenRepository.class).existsById(RecoveryController.hash(token)));
-            in(tx,()->recovery.reset(new RecoveryController.Reset(token,"new-password-test")));
-            assertThrows(IllegalArgumentException.class,()->in(tx,()->recovery.reset(new RecoveryController.Reset(token,"new-password-test"))));
+            in(tx,()->recovery.reset(new RecoveryController.Reset(token,"new-password-test"),servletRequest));
+            assertThrows(IllegalArgumentException.class,()->in(tx,()->recovery.reset(new RecoveryController.Reset(token,"new-password-test"),servletRequest)));
             assertFalse(jwt.isTokenValid(updated.token(),details(updated.user().email())));
             assertTrue(passwords.matches("new-password-test",users.findById(user.getId()).orElseThrow().getPasswordHash()));
             var unavailable=new OpenAiGateway("","",json);
@@ -125,8 +128,8 @@ class ExperienceIntegrationTest {
                     return new Identity("google-fixture-id","google-fixture@example.invalid","Google Fixture",true);
                 }
             };
-            var google=new GoogleLoginController(context.getBean(GoogleAttemptRepository.class),googleGateway,users,jwt);
-            var start=in(tx,google::start);
+            var google=new GoogleLoginController(context.getBean(GoogleAttemptRepository.class),googleGateway,users,jwt,authenticationAttempts);
+            var start=in(tx,()->google.start(servletRequest));
             String stateValue=org.springframework.web.util.UriComponentsBuilder.fromUriString(start.authorizationUrl()).build().getQueryParams().getFirst("state");
             assertEquals(202,in(tx,()->google.result(new GoogleLoginController.Poll(start.pollToken()))).getStatusCode().value());
             in(tx,()->google.callback(stateValue,"fixture-code",null));
