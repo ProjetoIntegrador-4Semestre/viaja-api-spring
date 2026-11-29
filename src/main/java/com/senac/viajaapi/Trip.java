@@ -10,8 +10,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
-@Table(name = "trips")
+@Table(name = "trips", uniqueConstraints = @UniqueConstraint(
+        name = "uk_trip_user_client_request", columnNames = {"user_id", "client_request_id"}))
 @org.springframework.hateoas.server.core.Relation(collectionRelation = "trips")
 @Entity
 public class Trip {
@@ -46,6 +48,9 @@ public class Trip {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "client_request_id", length = 36)
+    private String clientRequestId;
 
     public Trip() {
     }
@@ -87,6 +92,8 @@ public class Trip {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getClientRequestId() { return clientRequestId; }
+    public void setClientRequestId(String clientRequestId) { this.clientRequestId = clientRequestId; }
 
     @Override
     public boolean equals(Object o) {

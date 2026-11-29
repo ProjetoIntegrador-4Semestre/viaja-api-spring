@@ -2,6 +2,8 @@ package com.senac.viajaapi;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +13,7 @@ import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -91,19 +94,35 @@ public class TripController {
             required = true,
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = TripRequest.class),
-                    examples = @ExampleObject(value = "{ \"name\": \"Ferias no Rio\", \"cityId\": 1, \"mode\": \"tourism\", \"startDate\": \"2026-12-01\", \"endDate\": \"2026-12-07\", \"budgetCents\": 300000 }"))
+                    examples = @ExampleObject(value = "{ \"name\": \"Ferias no Rio\", \"cityId\": 1, \"mode\": \"tourism\", \"startDate\": \"2026-12-01\", \"endDate\": \"2026-12-07\", \"budgetCents\": 300000, \"clientRequestId\": \"5df143c7-ae6d-4979-a328-678c9b676d8d\" }"))
     )
     @PostMapping
     public ResponseEntity<EntityModel<Trip>> createTrip(@Valid @RequestBody TripRequest request) {
         Long userId = currentUserId();
         if (request.getUserId() != null) requireUser(request.getUserId());
         validate(request);
+        String clientRequestId = clientRequestId(request.getClientRequestId());
+        if (clientRequestId != null) {
+            var existing = repository.findByUserIdAndClientRequestId(userId, clientRequestId);
+            if (existing.isPresent()) {
+                return repeatedCreation(existing.get(), request);
+            }
+        }
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         Trip trip = new Trip(userId, request.getCityId(), request.getName().trim(), request.getMode(),
                 date(request.getStartDate()), date(request.getEndDate()),
                 request.getBudgetCents() == null ? null : Math.toIntExact(request.getBudgetCents()),
                 "planned", now, now);
-        EntityModel<Trip> model = assembler.toModel(repository.save(trip));
+        trip.setClientRequestId(clientRequestId);
+        EntityModel<Trip> model;
+        try {
+            model = assembler.toModel(repository.saveAndFlush(trip));
+        } catch (DataIntegrityViolationException exception) {
+            if (clientRequestId == null) throw exception;
+            Trip existing = repository.findByUserIdAndClientRequestId(userId, clientRequestId)
+                    .orElseThrow(() -> exception);
+            return repeatedCreation(existing, request);
+        }
         return ResponseEntity.created(model.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(model);
     }
 
@@ -198,5 +217,33 @@ public class TripController {
         if (end != null && (start == null || end.isBefore(start))) throw new IllegalArgumentException("Invalid trip date range");
         if (request.getBudgetCents() != null && (request.getBudgetCents() < 0 || request.getBudgetCents() > Integer.MAX_VALUE)) throw new IllegalArgumentException("Invalid budget");
         if (request.getStatus() != null && !List.of("planned", "active", "completed", "cancelled").contains(request.getStatus())) throw new IllegalArgumentException("Invalid trip status");
+    }
+
+    private String clientRequestId(String value) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            if (!UUID.fromString(normalized).toString().equals(normalized)) {
+                throw new IllegalArgumentException("clientRequestId must be a UUID");
+            }
+            return normalized;
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("clientRequestId must be a UUID");
+        }
+    }
+
+    private ResponseEntity<EntityModel<Trip>> repeatedCreation(Trip trip, TripRequest request) {
+        Integer budget = request.getBudgetCents() == null ? null : Math.toIntExact(request.getBudgetCents());
+        boolean sameCreation = Objects.equals(trip.getCityId(), request.getCityId())
+                && Objects.equals(trip.getName(), request.getName().trim())
+                && Objects.equals(trip.getMode(), request.getMode())
+                && Objects.equals(trip.getStartDate(), date(request.getStartDate()))
+                && Objects.equals(trip.getEndDate(), date(request.getEndDate()))
+                && Objects.equals(trip.getTotalBudgetCents(), budget);
+        if (!sameCreation) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "clientRequestId was already used for different trip data");
+        }
+        return ResponseEntity.ok(assembler.toModel(trip));
     }
 }

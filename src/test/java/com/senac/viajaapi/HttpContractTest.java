@@ -24,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
     "spring.jpa.show-sql=false","spring.h2.console.enabled=false","spring.main.banner-mode=off",
     "logging.level.root=ERROR","viaja.jwt.secret=test-only-http-signing-key-with-more-than-thirty-two-bytes",
     "viaja.ai.key=","viaja.mail.key=","viaja.google.client-id=",
-    "viaja.rate-limit.auth-requests-per-minute=100"
+    "viaja.auth-attempts.requests-per-minute=100"
 })
 class HttpContractTest {
     @Autowired WebApplicationContext context;
@@ -103,12 +103,31 @@ class HttpContractTest {
     }
 
     @Test void swaggerBrandingAndAssetsRemainPublic() throws Exception {
-        var page=http.perform(get("/swagger-ui/index.html")).andExpect(status().isOk())
-            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML)).andReturn().getResponse();
-        assertTrue(page.getContentAsString().contains("API Viajá | Swagger"));
-        assertTrue(page.getContentAsString().contains("Viajá"));
-        http.perform(get("/static/swagger-brand/viaja.css")).andExpect(status().isOk())
-            .andExpect(content().contentTypeCompatibleWith("text/css"));
+        http.perform(get("/swagger-ui/index.html")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
+        var stylesheet=http.perform(get("/swagger-ui/swagger-ui.css")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("text/css")).andReturn().getResponse();
+        assertTrue(stylesheet.getContentAsString().contains("--viaja-background"));
+        assertTrue(stylesheet.getContentAsString().contains(".topbar-wrapper::before"));
+    }
+
+    @Test void tripCreationIsIdempotentForTheSameClientRequest() throws Exception {
+        String requestId=UUID.randomUUID().toString();
+        Long cityId=cities.findAll().get(0).getId();
+        var body=Map.of("name","Retry-safe trip","cityId",cityId,"mode","tourism",
+            "budgetCents",120000,"clientRequestId",requestId);
+        var first=http.perform(post("/trips").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(body))).andExpect(status().isCreated()).andReturn().getResponse();
+        long tripId=json.readTree(first.getContentAsString()).path("id").asLong();
+        var repeated=http.perform(post("/trips").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals(tripId,json.readTree(repeated.getContentAsString()).path("id").asLong());
+        assertEquals(1,trips.findAll().stream().filter(trip -> owner.equals(trip.getUserId())
+            && requestId.equals(trip.getClientRequestId())).count());
+        var changed=new java.util.HashMap<>(body);
+        changed.put("name","Different trip");
+        http.perform(post("/trips").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(changed))).andExpect(status().isConflict());
     }
 
     private Trip trip(Long owner,String name) {

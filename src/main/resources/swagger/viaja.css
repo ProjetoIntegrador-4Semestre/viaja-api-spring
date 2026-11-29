@@ -12,42 +12,30 @@
 
 html,
 body {
-  margin: 0;
   background: var(--viaja-background);
   color: var(--viaja-ink);
   font-family: var(--viaja-font);
 }
 
-.viaja-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  padding: 20px;
+.swagger-ui .topbar {
   background: var(--viaja-surface);
   border-bottom: 2px solid var(--viaja-green);
 }
 
-.viaja-name {
-  color: var(--viaja-green);
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -1px;
-}
-
-.viaja-product {
-  color: var(--viaja-ink);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 2px;
-}
-
-.swagger-ui .topbar {
+.swagger-ui .topbar-wrapper > a {
   display: none;
 }
 
+.swagger-ui .topbar-wrapper::before {
+  content: "Viajá API";
+  color: var(--viaja-green);
+  font-family: var(--viaja-font);
+  font-size: 25px;
+  font-weight: 800;
+}
+
 .swagger-ui,
-#swagger-ui :is(h1, h2, h3, h4, h5, p, li, label, button, input, select, td, th) {
+.swagger-ui :is(h1, h2, h3, h4, h5, p, li, label, button, input, select, td, th) {
   color: var(--viaja-ink);
   font-family: var(--viaja-font);
 }
@@ -69,27 +57,21 @@ body {
   color: var(--viaja-action);
 }
 
-.swagger-ui .opblock-tag,
-.swagger-ui section.models h4,
-.swagger-ui .info .title {
-  color: var(--viaja-ink);
-}
-
-#swagger-ui .opblock {
+.swagger-ui .opblock {
   background: var(--viaja-surface);
   border-color: var(--viaja-border);
   border-radius: 12px;
   box-shadow: none;
 }
 
-#swagger-ui .opblock .opblock-section-header,
+.swagger-ui .opblock .opblock-section-header,
 .swagger-ui .scheme-container,
-#swagger-ui :is(.model-box, .model-container) {
+.swagger-ui :is(.model-box, .model-container) {
   background: var(--viaja-mint);
   box-shadow: none;
 }
 
-#swagger-ui :is(input:not([type="checkbox"]), textarea, select) {
+.swagger-ui :is(input:not([type="checkbox"]), textarea, select) {
   background-color: var(--viaja-surface);
   color: var(--viaja-ink);
   border-color: var(--viaja-border);

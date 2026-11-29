@@ -10,6 +10,7 @@ public class TripRequest {
     private String endDate;
     private Long budgetCents;
     private String status;
+    private String clientRequestId;
 
     public TripRequest() {
     }
@@ -41,4 +42,6 @@ public class TripRequest {
     public void setBudgetCents(Long budgetCents) { this.budgetCents = budgetCents; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getClientRequestId() { return clientRequestId; }
+    public void setClientRequestId(String clientRequestId) { this.clientRequestId = clientRequestId; }
 }
