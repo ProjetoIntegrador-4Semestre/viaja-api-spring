@@ -25,6 +25,12 @@ class ApplicationStartupTest {
     @Autowired
     private SavedLocalRepository savedLocalRepository;
 
+    @Autowired
+    private TripChecklistRepository tripChecklistRepository;
+
+    @Autowired
+    private TripExpenseRepository tripExpenseRepository;
+
     @Test
     void loadsSeedAndBrazilCatalogUsingCanonicalSources() {
         assertThat(localRepository.findAll())
@@ -41,5 +47,9 @@ class ApplicationStartupTest {
         assertThat(trips).allSatisfy(trip -> assertThat(
                 tripLocalRepository.findById_TripIdOrderByDayAscOrderIndexAsc(trip.getId())).hasSize(3));
         assertThat(savedLocalRepository.findByUserId(rafael.getId(), Pageable.unpaged()).getContent()).hasSize(12);
+        assertThat(trips).allSatisfy(trip -> {
+            assertThat(tripChecklistRepository.findByTripIdOrderByCreatedAtAscIdAsc(trip.getId())).hasSize(3);
+            assertThat(tripExpenseRepository.findByTripIdOrderByExpenseDateDescCreatedAtDescIdAsc(trip.getId())).hasSize(3);
+        });
     }
 }

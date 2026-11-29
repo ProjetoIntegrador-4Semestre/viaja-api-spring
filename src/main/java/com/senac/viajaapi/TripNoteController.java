@@ -65,11 +65,20 @@ public class TripNoteController {
     @Operation(summary = "Criar anotacao de viagem")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Anotacao criada")
     @PostMapping
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<EntityModel<TripNote>> newTripNote(
             @Parameter(description = "Identificador da viagem") @PathVariable Long tripId,
             @RequestBody @Valid TripNote newTripNote) {
-        tripAccess.requireOwner(tripId);
-        TripNote saved = repository.save(new TripNote(tripId, newTripNote.getNote(), LocalDateTime.now()));
+        tripAccess.requireOwnerForUpdate(tripId);
+        TripNote note = null;
+        if (newTripNote.getRequestId() != null) note = repository.findByTripIdAndRequestId(tripId, newTripNote.getRequestId()).orElse(null);
+        if (note != null && !java.util.Objects.equals(note.getNote(), newTripNote.getNote())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Request ID already used");
+        if (note == null) {
+            note = new TripNote(tripId, newTripNote.getNote(), LocalDateTime.now());
+            note.setRequestId(newTripNote.getRequestId());
+            note = repository.save(note);
+        }
+        TripNote saved = note;
         EntityModel<TripNote> entityModel = assembler.toModel(saved);
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(entityModel);
     }
@@ -78,8 +87,10 @@ public class TripNoteController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Anotacao atualizada")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Anotacao nao encontrada")
     @PutMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<EntityModel<TripNote>> updateTripNote(
             @PathVariable Long tripId, @PathVariable Long id, @RequestBody @Valid TripNote newTripNote) {
+        tripAccess.requireOwnerForUpdate(tripId);
         TripNote note = requireNote(tripId, id);
         note.setNote(newTripNote.getNote());
         return ResponseEntity.ok(assembler.toModel(repository.save(note)));
@@ -89,7 +100,9 @@ public class TripNoteController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Anotacao excluída")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Anotacao nao encontrada")
     @DeleteMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> deleteTripNote(@PathVariable Long tripId, @PathVariable Long id) {
+        tripAccess.requireOwnerForUpdate(tripId);
         repository.delete(requireNote(tripId, id));
         return ResponseEntity.noContent().build();
     }

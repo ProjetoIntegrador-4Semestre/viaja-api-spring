@@ -23,6 +23,14 @@ public class TripAccess {
                 .orElseThrow(() -> new AccessDeniedException("Access denied")).getId();
     }
 
+    public Trip requireOwnerForUpdate(Long tripId) {
+        if (tripId == null) throw new IllegalArgumentException("Trip is required");
+        Trip trip = trips.findForUpdate(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip does not exist"));
+        if (!currentUserId().equals(trip.getUserId())) throw new AccessDeniedException("Access denied");
+        return trip;
+    }
+
     public Trip requireOwner(Long tripId) {
         if (tripId == null) throw new IllegalArgumentException("Trip is required");
         Trip trip = trips.findById(tripId)

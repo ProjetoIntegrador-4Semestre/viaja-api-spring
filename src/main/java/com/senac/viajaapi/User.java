@@ -18,8 +18,13 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private long sessionVersion;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public long getSessionVersion(){return sessionVersion;}
+    public void setSessionVersion(long value){sessionVersion=value;}
     private String name;
 
+    @Column(unique = true, nullable = false)
     private String email;
 
     @Column(name = "password_hash")
@@ -35,7 +40,7 @@ public class User {
     @Column(name = "auth_provider")
     private String authProvider;
 
-    @Column(name = "google_id")
+    @Column(name = "google_id", unique=true)
     private String googleId;
 
     @Column(name = "default_mode")

@@ -68,7 +68,9 @@ public class UserController {
         requireOwner(id);
         User user = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario nao encontrado com ID: " + id));
-        user.setName(newUser.getName());
+        if(newUser.getName()==null || newUser.getName().isBlank() || !java.util.Set.of("work","tourism").contains(newUser.getDefaultMode())) throw new IllegalArgumentException("Invalid profile");
+        if(!java.util.Objects.equals(user.getEmail(),newUser.getEmail())) throw new IllegalArgumentException("Use account/profile with current password to change email");
+        user.setName(newUser.getName().trim());
         user.setEmail(newUser.getEmail());
         user.setPhone(newUser.getPhone());
         user.setAddress(newUser.getAddress());

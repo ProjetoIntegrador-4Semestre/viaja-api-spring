@@ -13,7 +13,7 @@ import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-@Table(name = "trip_memos")
+@Table(name = "trip_memos", uniqueConstraints = @jakarta.persistence.UniqueConstraint(columnNames = {"trip_id", "request_id"}))
 @Entity
 public class TripMemo {
 
@@ -34,7 +34,14 @@ public class TripMemo {
     })
     private TripLocal tripLocal;
 
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Size(max = 4000)
+    @Column(length = 4000)
     private String note;
+
+    @Column(name = "request_id", length = 36)
+    @jakarta.validation.constraints.Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private String requestId;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -48,6 +55,9 @@ public class TripMemo {
         this.note = note;
         this.createdAt = createdAt;
     }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

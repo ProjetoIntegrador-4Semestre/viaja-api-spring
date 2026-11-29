@@ -11,12 +11,16 @@ Os lugares usam um modelo comum para qualquer origem de dados. O catálogo demon
 | Recurso | Rotas principais |
 | --- | --- |
 | Cadastro e login | `POST /auth/signup` e `POST /auth/login` |
-| Conta | `/users/{id}` |
-| Cidades e lugares | `GET /cities`, `GET /places/search?q=...` e `GET /places/{id}` |
+| Conta e preferências | `GET/PUT /account/profile` |
+| Cidades e lugares | `GET /cities`, `GET /places/search?q=...`, `GET /places/{id}` e `/discovery` |
 | Google Maps pelo servidor | `GET /places/nearby`, `/places/photos`, `/maps/geocode`, `/maps/reverse-geocode` e `POST /maps/routes` |
 | Lugares salvos | `/users/{userId}/saved-locals` |
-| Viagens e notas | `/trips` e `/trips/{tripId}/notes` |
-| Paradas do roteiro | `/trip-locals` |
+| Viagens, roteiro e notas | `/trips`, `/trips/{tripId}/itinerary`, `/trips/{tripId}/notes` e `/trip-memos` |
+| Gastos e comprovantes | `/trips/{tripId}/expenses` |
+| Checklist | `/trips/{tripId}/checklist` |
+| Vi assistente | `/ai/quota` e `/ai/sessions` |
+| Mapa, clima e portabilidade | `/trips/{tripId}/map`, `/weather`, `/export` e `/offline` |
+| Recuperação e Google Login | `/auth/recovery`, `/auth/reset` e `/auth/google` |
 | Assinatura em ambiente de testes | `/billing/stripe` |
 
 O app usa o JWT devolvido no cabeçalho `Authorization` do login para acessar dados privados. Conta, lugares salvos, viagens, paradas e notas são vinculados ao usuário autenticado. A lista de paradas de uma viagem fica em `GET /trip-locals/trip/{tripId}`. Para atualizar o horário e a conclusão de uma parada, use `PUT /trip-locals/{tripId}/{localId}/schedule`, com `scheduledTime` no formato `HH:mm` e `completed` como booleano. Para limpar o horário, envie `null` em `scheduledTime` ou omita esse campo.
@@ -33,10 +37,13 @@ Com JDK 17 ou superior, execute na raiz do repositório:
 
 ```sh
 ./mvnw verify
+export VIAJA_JWT_SECRET="uma-chave-aleatoria-com-ao-menos-32-bytes"
 java -jar target/api-viaja-0.0.1-SNAPSHOT.jar --server.port=18080
 ```
 
 O primeiro comando compila, testa e empacota o projeto. O segundo inicia a API na porta 18080, usada também nas instruções do app e no script de verificação. Sem o argumento `--server.port`, a API usa a porta 8080. No perfil padrão, os dados locais são recriados a cada inicialização.
+
+Use uma chave JWT aleatória diferente em cada ambiente e guarde-a fora do repositório.
 
 Com o servidor em execução, abra [Swagger UI](http://localhost:18080/swagger-ui/index.html) para explorar as rotas ou consulte o [documento OpenAPI](http://localhost:18080/v3/api-docs). Para testar o login com a conta de demonstração:
 
@@ -47,6 +54,38 @@ curl -i http://localhost:18080/auth/login \
 ```
 
 Use o valor completo `Bearer ...` retornado em `Authorization` para chamar as rotas privadas.
+
+## Vi, preferências e roteiros
+
+O perfil guarda os interesses escolhidos e um nível de 0 a 100 entre turismo e trabalho. A Vi recebe esse nível, os interesses, a duração, o orçamento, o catálogo da cidade e o roteiro atual. Conversas comuns apenas respondem; pedidos de planejamento devolvem uma proposta estruturada que só altera o roteiro depois da aprovação no app.
+
+Para habilitar respostas reais, configure uma chave e um modelo compatível com a Responses API:
+
+```sh
+export VIAJA_AI_KEY="sua-chave"
+export VIAJA_AI_MODEL="seu-modelo"
+```
+
+Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
+
+O roteiro completo é salvo de forma atômica e detecta edições concorrentes. Gastos usam centavos inteiros, categorias, reembolso e comprovantes privados em PDF, PNG ou JPEG. O checklist aceita criação, conclusão, edição e exclusão de itens. Exportação completa e pacote offline respeitam as permissões da conta.
+
+## Recuperação e login Google
+
+O envio de recuperação usa o Resend. Configure remetente e chave:
+
+```sh
+export VIAJA_MAIL_KEY="sua-chave"
+export VIAJA_MAIL_FROM="Viajá <acesso@seu-dominio>"
+```
+
+O login Google usa Authorization Code, PKCE, state e nonce. A URL de retorno precisa ser HTTPS e estar cadastrada no cliente OAuth:
+
+```sh
+export VIAJA_GOOGLE_CLIENT_ID="seu-client-id"
+export VIAJA_GOOGLE_CLIENT_SECRET="seu-client-secret"
+export VIAJA_GOOGLE_REDIRECT_URI="https://api.seu-dominio/auth/google/callback"
+```
 
 ## Google Places
 
