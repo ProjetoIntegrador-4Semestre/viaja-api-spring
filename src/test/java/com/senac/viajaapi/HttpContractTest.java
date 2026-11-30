@@ -54,6 +54,21 @@ class HttpContractTest {
         http.perform(post("/places").header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         http.perform(get("/discovery/places").param("size","0")).andExpect(status().isBadRequest());
         http.perform(get("/subscriptions").header("Authorization",token)).andExpect(status().isForbidden());
+        http.perform(get("/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ok"));
+        http.perform(get("/discovery/options").header("Origin","https://untrusted.example"))
+            .andExpect(status().isOk()).andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test void accountDeletionRequiresPasswordAndRemovesOwnedData() throws Exception {
+        var trip=trip(owner,"Delete with account");
+        http.perform(delete("/account/profile").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"currentPassword\":\"wrong-password\"}")).andExpect(status().isForbidden());
+        assertTrue(users.existsById(owner));
+        http.perform(delete("/account/profile").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"currentPassword\":\"test-password\"}")).andExpect(status().isNoContent());
+        assertFalse(users.existsById(owner));
+        assertFalse(trips.existsById(trip.getId()));
+        http.perform(get("/account/profile").header("Authorization",token)).andExpect(status().isUnauthorized());
     }
 
     @Test void validationRejectsMalformedSignupAndProfileBeforeWriting() throws Exception {

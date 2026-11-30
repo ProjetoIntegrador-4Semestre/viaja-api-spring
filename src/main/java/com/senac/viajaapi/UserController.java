@@ -7,7 +7,6 @@ import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -76,19 +75,6 @@ public class UserController {
         user.setAddress(newUser.getAddress());
         user.setDefaultMode(newUser.getDefaultMode());
         return ResponseEntity.ok(assembler.toModel(repository.save(user)));
-    }
-
-    @Operation(summary = "Excluir usuario", description = "Remove definitivamente um usuario do sistema pelo seu identificador.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Usuario excluído com sucesso")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Usuario nao encontrado para o id informado")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteUser(@Parameter(description = "Identificador numerico do usuario a ser excluído") @PathVariable Long id) {
-        requireOwner(id);
-        if (!repository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        repository.deleteById(id);
-        return ResponseEntity.noContent().build();
     }
 
     private Long currentUserId() {

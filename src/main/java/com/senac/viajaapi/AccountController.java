@@ -17,13 +17,15 @@ public class AccountController {
     private final TripAccess access;
     private final JwtService jwt;
     private final PasswordEncoder passwords;
-    public AccountController(UserRepository users, UserInterestRepository links, InterestRepository interests, TripAccess access, JwtService jwt, PasswordEncoder passwords) {
+    private final AccountDeletionService deletion;
+    public AccountController(UserRepository users, UserInterestRepository links, InterestRepository interests, TripAccess access, JwtService jwt, PasswordEncoder passwords,AccountDeletionService deletion) {
         this.users=users;
         this.links=links;
         this.interests=interests;
         this.access=access;
         this.jwt=jwt;
         this.passwords=passwords;
+        this.deletion=deletion;
     }
     @GetMapping public ProfileView get() {
         return view(users.findById(access.currentUserId()).orElseThrow());
@@ -52,6 +54,9 @@ public class AccountController {
         String token=jwt.generateToken(org.springframework.security.core.userdetails.User.withUsername(email).password("").authorities("ROLE_USER").build());
         return new ProfileSession(token,view(user));
     }
+    @DeleteMapping @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@RequestBody(required=false) DeleteAccount request){
+        deletion.delete(access.currentUserId(),request==null?null:request.currentPassword());
+    }
     private ProfileView view(User user) {
         var selected=links.findById_UserId(user.getId(),org.springframework.data.domain.Pageable.unpaged()).stream().map(UserInterest::getInterestId).toList();
         int preference=user.getPreferenceLevel()==null?("work".equals(user.getDefaultMode())?100:0):user.getPreferenceLevel();
@@ -65,5 +70,7 @@ public class AccountController {
     }
     public record ProfileWrite(@NotBlank @Size(max=120) String name,@NotBlank @Email @Size(max=254) String email,@NotNull String defaultMode,@NotNull Set<Long> interestIds,String currentPassword,Integer preferenceLevel) {
         public ProfileWrite(String name,String email,String defaultMode,Set<Long> interestIds,String currentPassword){this(name,email,defaultMode,interestIds,currentPassword,null);}
+    }
+    public record DeleteAccount(String currentPassword){
     }
 }

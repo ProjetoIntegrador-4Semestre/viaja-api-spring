@@ -15,4 +15,5 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     Page<Trip> findByUserId(Long userId, Pageable pageable);
 
     java.util.Optional<Trip> findByUserIdAndClientRequestId(Long userId, String clientRequestId);
+    java.util.List<Trip> findAllByUserId(Long userId);
 }

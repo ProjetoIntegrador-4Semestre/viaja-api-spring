@@ -16,4 +16,5 @@ public interface SavedLocalRepository extends JpaRepository<SavedLocal, Long> {
 
     @org.springframework.transaction.annotation.Transactional
     void deleteByUserIdAndLocalId(Long userId, Long localId);
+    void deleteByUserId(Long userId);
 }

@@ -15,4 +15,5 @@ public interface UserInterestRepository extends JpaRepository<UserInterest, User
     boolean existsByUserIdAndInterestId(Long userId, Long interestId);
 
     void deleteByUserIdAndInterestId(Long userId, Long interestId);
+    void deleteById_UserId(Long userId);
 }

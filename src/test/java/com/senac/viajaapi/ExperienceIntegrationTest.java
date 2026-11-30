@@ -29,7 +29,7 @@ class ExperienceIntegrationTest {
             var json=context.getBean(tools.jackson.databind.ObjectMapper.class);
             var user=users.saveAndFlush(new User("Fixture","fixture@example.invalid",passwords.encode("password-test"),"tourism",LocalDateTime.now(),LocalDateTime.now()));
             auth(user.getEmail());
-            var account=new AccountController(users,links,interests,access,jwt,passwords);
+            var account=new AccountController(users,links,interests,access,jwt,passwords,context.getBean(AccountDeletionService.class));
             String oldToken=jwt.generateToken(details(user.getEmail()));
             var interest=interests.findAll().get(0);
             assertEquals(403,assertThrows(ResponseStatusException.class,()->in(tx,()->account.save(new AccountController.ProfileWrite("Edited","fixture2@example.invalid","work",Set.of(interest.getId()),"wrong")))).getStatusCode().value());

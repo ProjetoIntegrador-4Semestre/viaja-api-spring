@@ -10,4 +10,5 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     java.util.Optional<Review> findByLocalIdAndUserId(Long localId,Long userId);
     Page<Review> findByLocalId(Long localId, Pageable pageable);
+    void deleteByUserId(Long userId);
 }

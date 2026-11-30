@@ -11,14 +11,14 @@ Os lugares usam um modelo comum para qualquer origem de dados. O catálogo demon
 | Recurso | Rotas principais |
 | --- | --- |
 | Cadastro e login | `POST /auth/signup` e `POST /auth/login` |
-| Conta e preferências | `GET/PUT /account/profile` |
+| Conta e preferências | `GET/PUT/DELETE /account/profile` |
 | Cidades e lugares | `GET /cities`, `GET /places/search?q=...`, `GET /places/{id}` e `/discovery` |
 | Google Maps pelo servidor | `GET /places/nearby`, `/places/photos`, `/maps/geocode`, `/maps/reverse-geocode` e `POST /maps/routes` |
 | Lugares salvos | `/users/{userId}/saved-locals` |
 | Viagens, roteiro e notas | `/trips`, `/trips/{tripId}/itinerary`, `/trips/{tripId}/notes` e `/trip-memos` |
 | Gastos e comprovantes | `/trips/{tripId}/expenses` |
 | Checklist | `/trips/{tripId}/checklist` |
-| Vi assistente | `/ai/quota` e `/ai/sessions` |
+| Vi assistente | `/ai/quota`, `/ai/sessions` e streaming em `/messages/stream` |
 | Mapa, clima e portabilidade | `/trips/{tripId}/map`, `/weather`, `/export` e `/offline` |
 | Recuperação e Google Login | `/auth/recovery`, `/auth/reset` e `/auth/google` |
 | Assinatura em ambiente de testes | `/billing/stripe` |
@@ -43,6 +43,8 @@ java -jar target/api-viaja-0.0.1-SNAPSHOT.jar --server.port=18080
 
 O primeiro comando compila, testa e empacota o projeto. O segundo inicia a API na porta 18080, usada também nas instruções do app e no script de verificação. Sem o argumento `--server.port`, a API usa a porta 8080. No perfil padrão, os dados locais são recriados a cada inicialização.
 
+`GET /health` é público e devolve apenas o estado básico do processo para verificações da hospedagem. O console H2 e o log de SQL ficam desligados por padrão; habilite-os localmente com `VIAJA_H2_CONSOLE_ENABLED=true` e `VIAJA_SHOW_SQL=true` quando precisar diagnosticar o banco.
+
 Use uma chave JWT aleatória diferente em cada ambiente e guarde-a fora do repositório.
 
 As operações públicas de acesso são protegidas por fluxo, sem limitar o restante da API. Login, cadastro, recuperação, redefinição e início do login Google têm janelas independentes por endereço de cliente. Falhas de login também são contadas pelo e-mail normalizado, e pedidos de recuperação pelo destinatário, impedindo que a troca de endereço contorne a proteção. O polling do resultado do login Google não consome tentativas. Uma resposta `429` inclui `Retry-After`, permitindo que o app informe o tempo de espera. Os limites podem ser ajustados com `VIAJA_AUTH_REQUESTS_PER_MINUTE`, `VIAJA_LOGIN_FAILURES_PER_15_MINUTES` e `VIAJA_RECOVERY_REQUESTS_PER_HOUR`.
@@ -50,6 +52,8 @@ As operações públicas de acesso são protegidas por fluxo, sem limitar o rest
 Em uma implantação atrás de um proxy controlado, configure `VIAJA_FORWARD_HEADERS_STRATEGY=NATIVE`. O Spring e o servidor passam a normalizar o endereço remoto usando os cabeçalhos encaminhados pela plataforma. Mantenha o valor padrão `NONE` quando a API receber tráfego diretamente; o proxy de borda deve remover cabeçalhos encaminhados enviados pelo cliente antes de criar os próprios.
 
 A API trata repetições no domínio em vez de guardar respostas HTTP em memória. Importação de lugares usa `source` e `sourceId`; a criação de viagem usa `clientRequestId`; notas, memos e mensagens usam identificadores de requisição; roteiro, despesas e checklist usam estado esperado, versão ou UUID; webhooks do Stripe usam o ID do evento. Essas garantias sobrevivem ao reinício quando o perfil persistente está ativo e evitam exigir um cabeçalho HTTP especial do Android.
+
+A API não habilita CORS globalmente porque o cliente oficial é nativo e o Swagger é servido na mesma origem. Erros controlados usam `application/problem+json`. A exclusão de conta exige a senha atual nas contas locais e remove, na mesma transação, viagens, planejamento, salvos, avaliações, conversas e vínculos da conta.
 
 Com o servidor em execução, abra [Swagger UI](http://localhost:18080/swagger-ui/index.html) para explorar as rotas ou consulte o [documento OpenAPI](http://localhost:18080/v3/api-docs). Para testar o login com a conta de demonstração:
 
@@ -73,6 +77,8 @@ export VIAJA_AI_MODEL="seu-modelo"
 ```
 
 Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
+
+O Android envia mensagens para `POST /ai/sessions/{id}/messages/stream`. A resposta usa Server-Sent Events: `ready` confirma o pedido, `delta` entrega texto incremental e `complete` traz o turno canônico já validado e persistido. Se a conexão cair, repetir o mesmo `requestId` recupera o resultado sem consumir a solicitação duas vezes.
 
 O roteiro completo é salvo de forma atômica e detecta edições concorrentes. Gastos usam centavos inteiros, categorias, reembolso e comprovantes privados em PDF, PNG ou JPEG. O checklist aceita criação, conclusão, edição e exclusão de itens. Exportação completa e pacote offline respeitam as permissões da conta.
 

@@ -9,4 +9,5 @@ public interface AiTurnRepository extends JpaRepository<AiTurn,String>{
     long countByOwnerIdAndKindAndQuotaPeriod(Long ownerId,String kind,String quotaPeriod);
     long countByOwnerIdAndCreatedAtAfter(Long ownerId,Instant start);
     void deleteBySessionId(String sessionId);
+    void deleteByOwnerId(Long ownerId);
 }
