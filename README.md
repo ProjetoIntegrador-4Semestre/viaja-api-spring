@@ -76,7 +76,7 @@ export VIAJA_AI_KEY="sua-chave"
 export VIAJA_AI_MODEL="seu-modelo"
 ```
 
-Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
+Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. Se as credenciais estiverem configuradas e o provedor falhar, a Vi identifica a resposta como **modo demonstrativo** e usa somente regras locais e lugares do catálogo; ela não inventa uma resposta externa bem-sucedida. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
 
 O Android envia mensagens para `POST /ai/sessions/{id}/messages/stream`. A resposta usa Server-Sent Events: `ready` confirma o pedido, `delta` entrega texto incremental e `complete` traz o turno canônico já validado e persistido. Se a conexão cair, repetir o mesmo `requestId` recupera o resultado sem consumir a solicitação duas vezes.
 

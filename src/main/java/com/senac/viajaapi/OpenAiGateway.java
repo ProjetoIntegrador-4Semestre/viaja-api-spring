@@ -14,8 +14,11 @@ import org.springframework.http.*;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 @Component
 public class OpenAiGateway implements AiGateway {
+    private static final Logger log=LoggerFactory.getLogger(OpenAiGateway.class);
     private final String key,model;
     private final ObjectMapper json;
     public OpenAiGateway(@Value("${viaja.ai.key:}")String key,@Value("${viaja.ai.model:}")String model,ObjectMapper json){
@@ -38,11 +41,13 @@ public class OpenAiGateway implements AiGateway {
             for(var output:response.path("output"))for(var content:output.path("content"))if("output_text".equals(content.path("type").asText()))text+=content.path("text").asText();
             return json.readValue(text,Result.class);
         }catch(Exception failure){
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider unavailable or invalid answer");
+            log.warn("AI provider failed; using the explicit demo response: {}",failure.getClass().getSimpleName());
+            return fallback(context,prompt);
         }
     }
     public Result respondStreaming(String context,String prompt,List<Map<String,String>> history,Consumer<String> onDelta){
         if(!configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider not configured");
+        var delivered=new boolean[]{false};
         try{
             var request=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                     .timeout(Duration.ofSeconds(45))
@@ -54,7 +59,10 @@ public class OpenAiGateway implements AiGateway {
                     .send(request,HttpResponse.BodyHandlers.ofInputStream());
             if(response.statusCode()<200||response.statusCode()>=300)throw new IllegalArgumentException();
             var complete=new StringBuilder();
-            var extractor=new ReplyDeltaExtractor(onDelta);
+            var extractor=new ReplyDeltaExtractor(delta->{
+                delivered[0]=true;
+                onDelta.accept(delta);
+            });
             try(var reader=new BufferedReader(new InputStreamReader(response.body(),java.nio.charset.StandardCharsets.UTF_8))){
                 String line;
                 while((line=reader.readLine())!=null){
@@ -73,7 +81,46 @@ public class OpenAiGateway implements AiGateway {
             extractor.finish();
             return result;
         }catch(Exception failure){
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider unavailable or invalid answer");
+            if(delivered[0])throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI stream interrupted before validation");
+            log.warn("AI streaming failed; using the explicit demo response: {}",failure.getClass().getSimpleName());
+            Result result=fallback(context,prompt);
+            emitFallback(result.reply(),onDelta);
+            return result;
+        }
+    }
+    Result fallback(String context,String prompt){
+        JsonNode data=json.readTree(context);
+        if("plan".equals(data.path("mode").asText())){
+            int days=Math.max(1,data.path("days").asInt(1));
+            var orderByDay=new HashMap<Integer,Integer>();
+            var selected=new ArrayList<ItineraryController.Stop>();
+            int limit=Math.min(data.path("places").size(),Math.min(12,days*3));
+            for(int index=0;index<limit;index++){
+                int day=index%days+1;
+                int order=orderByDay.merge(day,1,Integer::sum);
+                long localId=data.path("places").get(index).path("id").asLong();
+                selected.add(new ItineraryController.Stop(localId,day,order,"Sugestão demonstrativa; confirme horário, preço e disponibilidade.",null,false));
+            }
+            return new Result("Modo demonstrativo: preparei uma proposta com "+selected.size()+" paradas do catálogo. Revise os dados e aprove somente se fizer sentido para a viagem.",selected);
+        }
+        String normalized=prompt.toLowerCase(Locale.ROOT);
+        String guidance=normalized.contains("orçamento")||normalized.contains("gasto")
+                ?"separe o orçamento por transporte, hospedagem, alimentação e uma reserva para imprevistos"
+                :normalized.contains("trabalho")
+                ?"reserve intervalos entre compromissos e confirme deslocamentos antes do dia"
+                :"confirme horários, preços e disponibilidade diretamente com os locais antes da visita";
+        return new Result("Modo demonstrativo: "+guidance+". O provedor de IA está temporariamente indisponível, mas seu planejamento continua preservado.",List.of());
+    }
+    private void emitFallback(String reply,Consumer<String> onDelta){
+        int start=0;
+        while(start<reply.length()){
+            int end=Math.min(reply.length(),start+32);
+            if(end<reply.length()){
+                int boundary=reply.lastIndexOf(' ',end);
+                if(boundary>start)end=boundary+1;
+            }
+            onDelta.accept(reply.substring(start,end));
+            start=end;
         }
     }
     private Map<String,Object> payload(String context,String prompt,List<Map<String,String>> history,boolean stream){
