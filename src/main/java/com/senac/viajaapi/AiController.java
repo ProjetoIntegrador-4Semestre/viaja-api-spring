@@ -2,6 +2,7 @@ package com.senac.viajaapi;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.Consumer;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
@@ -83,6 +84,12 @@ public class AiController {
         }
     }
     @PostMapping("/sessions/{id}/messages") @Transactional public TurnView message(@PathVariable String id,@Valid @RequestBody Message request){
+        return processMessage(id,request,null);
+    }
+    @Transactional public TurnView streamMessage(String id,Message request,Consumer<String> onDelta){
+        return processMessage(id,request,onDelta);
+    }
+    private TurnView processMessage(String id,Message request,Consumer<String> onDelta){
         AiSession session=owned(id);
         users.lockById(session.ownerId).orElseThrow();
         UUID.fromString(request.requestId());
@@ -122,7 +129,9 @@ public class AiController {
             messages.add(Map.of("role","user","content",turn.prompt));
             messages.add(Map.of("role","assistant","content",turn.reply));
         }
-        AiGateway.Result reply=gateway.respond(json.writeValueAsString(context),request.text(),messages);
+        AiGateway.Result reply=onDelta==null
+                ?gateway.respond(json.writeValueAsString(context),request.text(),messages)
+                :gateway.respondStreaming(json.writeValueAsString(context),request.text(),messages,onDelta);
         if(reply==null||reply.reply()==null||reply.reply().isBlank()||reply.reply().length()>8000||reply.stops()==null||reply.stops().size()>150)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Invalid provider response");
         if(request.kind().equals("plan")&&reply.stops().isEmpty())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Provider did not produce a valid proposal");
         if(request.kind().equals("chat")&&!reply.stops().isEmpty())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Unexpected proposal");
