@@ -47,6 +47,27 @@ public class GooglePlacesClient {
         return response == null || response.places() == null ? List.of() : response.places();
     }
 
+    public boolean isConfigured() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
+    GooglePlacesResponse discover(String query, String type, Float minRating, String priceLevel,
+            int size, String pageToken) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("textQuery", query);
+        body.put("languageCode", "pt-BR");
+        body.put("regionCode", "BR");
+        body.put("pageSize", Math.min(size, 20));
+        if (type != null) {
+            body.put("includedType", type);
+            body.put("strictTypeFiltering", true);
+        }
+        if (minRating != null) body.put("minRating", minRating);
+        if (priceLevel != null) body.put("priceLevels", List.of(priceLevel));
+        if (pageToken != null) body.put("pageToken", pageToken);
+        return post("/v1/places:searchText", SEARCH_FIELDS + ",nextPageToken", body);
+    }
+
     public List<GooglePlace> searchNearby(NearbySearchRequest request) {
         Map<String, Object> center = Map.of("latitude", request.latitude(), "longitude", request.longitude());
         Map<String, Object> circle = Map.of("center", center, "radius", request.radiusMeters());

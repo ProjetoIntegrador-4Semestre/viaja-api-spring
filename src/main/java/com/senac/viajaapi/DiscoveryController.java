@@ -9,12 +9,30 @@ import jakarta.validation.constraints.*;
 @RestController
 @RequestMapping("/discovery")
 public class DiscoveryController {
+    static final Map<String, String> GOOGLE_TYPES = Map.ofEntries(
+            Map.entry("tourist_attraction", "Atrações turísticas"), Map.entry("museum", "Museus"),
+            Map.entry("park", "Parques"), Map.entry("beach", "Praias"), Map.entry("restaurant", "Restaurantes"),
+            Map.entry("cafe", "Cafés"), Map.entry("bar", "Bares"), Map.entry("hotel", "Hotéis"),
+            Map.entry("shopping_mall", "Shopping centers"), Map.entry("aquarium", "Aquários"),
+            Map.entry("art_gallery", "Galerias de arte"), Map.entry("zoo", "Zoológicos"));
+    private static final Set<String> PRICE_LEVELS = Set.of("PRICE_LEVEL_INEXPENSIVE", "PRICE_LEVEL_MODERATE",
+            "PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE");
+    private final ProviderRouter router;
+    private final GoogleLocalProvider google;
     private final LocalRepository places;
     private final CityRepository cities;
     private final MediaRepository media;
     private final ReviewRepository reviews;
     private final TripAccess access;
     public DiscoveryController(LocalRepository places,CityRepository cities,MediaRepository media,ReviewRepository reviews,TripAccess access){
+        this(places, cities, media, reviews, access, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public DiscoveryController(LocalRepository places, CityRepository cities, MediaRepository media,
+            ReviewRepository reviews, TripAccess access, ProviderRouter router, GoogleLocalProvider google) {
+        this.router = router;
+        this.google = google;
         this.places=places;
         this.cities=cities;
         this.media=media;
@@ -25,13 +43,44 @@ public class DiscoveryController {
         return Normalizer.normalize(text==null?"":text,Normalizer.Form.NFD).replaceAll("\\p{M}","").trim().toLowerCase(Locale.ROOT);
     }
     @GetMapping("/options") public Options options(){
-        return new Options(cities.findAll(),places.findAll().stream().map(Local::getType).filter(Objects::nonNull).distinct().sorted().toList());
+        if (usesGoogle()) return new Options(cities.findAll(), GOOGLE_TYPES.keySet().stream().sorted().toList(), "google");
+        return new Options(cities.findAll(), places.findAll().stream().filter(this::isCatalogPlace)
+                .map(Local::getType).filter(Objects::nonNull).distinct().sorted().toList(), "mock");
     }
-    @GetMapping("/places") public DiscoveryPage search(@RequestParam(defaultValue="")String q,@RequestParam(required=false)Long cityId,@RequestParam(required=false)String type,@RequestParam(required=false)Integer maxPrice,@RequestParam(required=false)Float minRating,@RequestParam(defaultValue="name")String sort,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){
-        if(page<0||size<1||size>100||maxPrice!=null&&maxPrice<0||minRating!=null&&(!Float.isFinite(minRating)||minRating<0||minRating>5)||q.length()>200||!Set.of("name","rating","price").contains(sort))throw new IllegalArgumentException("Invalid search");
+    private boolean usesGoogle() {
+        return router != null && router.defaultSource() == LocalSource.GOOGLE;
+    }
+
+    private boolean isCatalogPlace(Local place) {
+        return place.getSource() != LocalSource.GOOGLE;
+    }
+
+    public DiscoveryPage search(String q, Long cityId, String type, Integer maxPrice, Float minRating,
+            String sort, int page, int size) {
+        return search(q, cityId, type, maxPrice, minRating, sort, page, size, null, null);
+    }
+
+    @GetMapping("/places") public DiscoveryPage search(@RequestParam(defaultValue="")String q,@RequestParam(required=false)Long cityId,@RequestParam(required=false)String type,@RequestParam(required=false)Integer maxPrice,@RequestParam(required=false)Float minRating,@RequestParam(defaultValue="name")String sort,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,
+            @RequestParam(required=false)String pageToken,@RequestParam(required=false)String priceLevel){
+        if(page<0||size<1||size>100||maxPrice!=null&&maxPrice<0||minRating!=null&&(!Float.isFinite(minRating)||minRating<0||minRating>5)||q.length()>200||!Set.of("name","rating","price","relevance").contains(sort))throw new IllegalArgumentException("Invalid search");
+        if (usesGoogle()) {
+            // Legacy clients can browse the first page without a token.
+            if (page > 0 && (pageToken == null || pageToken.isBlank())) {
+                return new DiscoveryPage(List.of(), 0, page, false, null);
+            }
+            if (maxPrice != null || "price".equals(sort)
+                    || priceLevel != null && !PRICE_LEVELS.contains(priceLevel)
+                    || type != null && !GOOGLE_TYPES.containsKey(type)
+                    || pageToken != null && pageToken.length() > 4096) {
+                throw new IllegalArgumentException("Unsupported Google Places filter");
+            }
+            City city = cityId == null ? null : cities.findById(cityId)
+                    .orElseThrow(() -> new IllegalArgumentException("City not found"));
+            return google.discover(q, city, type, minRating, priceLevel, page, size, pageToken, sort);
+        }
         Map<Long,String> cityNames=new HashMap<>();
         cities.findAll().forEach(c->cityNames.put(c.getId(),c.getName()));
-        var filtered=places.findAll().stream().filter(p->cityId==null||cityId.equals(p.getCityId())).filter(p->type==null||normalized(type).equals(normalized(p.getType())))
+        var filtered=places.findAll().stream().filter(this::isCatalogPlace).filter(p->cityId==null||cityId.equals(p.getCityId())).filter(p->type==null||normalized(type).equals(normalized(p.getType())))
         .filter(p->maxPrice==null||p.getPrice()!=null&&p.getPrice()<=maxPrice).filter(p->minRating==null||p.getRating()!=null&&p.getRating()>=minRating)
         .filter(p->normalized(p.getName()+" "+p.getAddress()+" "+cityNames.get(p.getCityId())).contains(normalized(q)));
         Comparator<Local> order=switch(sort){
@@ -41,7 +90,7 @@ public class DiscoveryController {
         };
         var result=filtered.sorted(order.thenComparing(Local::getId)).toList();
         long offset=(long)page*size;
-        return new DiscoveryPage(result.stream().skip(offset).limit(size).map(this::view).toList(),result.size(),page,offset+size<result.size());
+        return new DiscoveryPage(result.stream().skip(offset).limit(size).map(this::view).toList(),result.size(),page,offset+size<result.size(),null);
     }
     public PlaceResponse view(Local p){
         var v=new PlaceResponse(p.getId().toString(),p.getSource()==null?null:p.getSource().value(),p.getSourceId(),p.getName(),p.getAddress(),p.getLat()==null?null:p.getLat().doubleValue(),p.getLng()==null?null:p.getLng().doubleValue(),p.getType()==null?List.of():List.of(p.getType()),p.getRating(),p.getRatingCount(),p.getPrice(),p.getPrice()==null?null:"Valor informado no catálogo; consulte a unidade e o estabelecimento.",null,null,List.of());
@@ -67,8 +116,8 @@ public class DiscoveryController {
         places.save(p);
         return new Rating(p.getRating(),p.getRatingCount());
     }
-    public record Options(List<City> cities,List<String> types){
-    } public record DiscoveryPage(List<PlaceResponse> places,long total,int page,boolean hasMore){
+    public record Options(List<City> cities,List<String> types,String source){
+    } public record DiscoveryPage(List<PlaceResponse> places,long total,int page,boolean hasMore,String nextPageToken){
     } public record Rating(float rating,int count){
     } public record RatingWrite(@Min(1)@Max(5) int rating){
     }

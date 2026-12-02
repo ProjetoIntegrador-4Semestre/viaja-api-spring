@@ -15,11 +15,18 @@ public class ProviderRouter {
     private final Map<LocalSource, LocalProvider> providers;
     private final LocalSource defaultSource;
 
+    public ProviderRouter(List<LocalProvider> providers, String source) {
+        this(providers, source, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public ProviderRouter(List<LocalProvider> providers,
-            @Value("${viaja.locals.provider:mock}") String defaultSource) {
+            @Value("${viaja.locals.provider:auto}") String defaultSource, GooglePlacesClient google) {
         this.providers = new EnumMap<>(LocalSource.class);
         providers.forEach(provider -> this.providers.put(provider.source(), provider));
-        this.defaultSource = LocalSource.fromValue(defaultSource);
+        this.defaultSource = "auto".equalsIgnoreCase(defaultSource.trim())
+                ? (google != null && google.isConfigured() ? LocalSource.GOOGLE : LocalSource.MOCK)
+                : LocalSource.fromValue(defaultSource);
         provider(this.defaultSource);
     }
 
