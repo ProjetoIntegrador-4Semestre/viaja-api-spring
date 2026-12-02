@@ -121,4 +121,4 @@ O Android abre o pagamento e o portal de assinaturas no navegador. A API recebe 
 
 Para testar, use um Payment Link mensal de teste e habilite o Customer Portal no mesmo sandbox. Na API, configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_LINK_ID`, `STRIPE_PRICE_ID` e `STRIPE_RETURN_URL`. A URL de retorno deve ser pública, usar HTTPS e terminar em `/billing/stripe/return`. Ative o perfil `stripe-sandbox` com `SPRING_PROFILES_ACTIVE` para guardar os vínculos em `data/`.
 
-Aponte os eventos de checkout, assinatura e fatura para `POST /billing/stripe/webhook`. Comece o pagamento pelo app e use no Stripe o mesmo e-mail da conta Viajá.
+Aponte os eventos de checkout, assinatura e fatura para `POST /billing/stripe/webhook`. Comece o pagamento pelo app e use no Stripe o mesmo e-mail da conta Viajá. Ao consultar a assinatura, a API também percorre as páginas de checkouts completos do Payment Link para recuperar pagamentos confirmados cujo webhook ainda não atualizou a conta.

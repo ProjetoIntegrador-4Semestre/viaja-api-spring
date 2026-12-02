@@ -186,18 +186,28 @@ public class StripeBillingController {
             reconcile(state, state.subscriptionId, state.customerId);
             return;
         }
-        JsonNode sessions = get("/v1/checkout/sessions?payment_link={id}&status=complete&limit=100", linkId);
-        for (JsonNode session : sessions.path("data")) {
-            if (!state.reference.equals(session.path("client_reference_id").asText())
-                    || !linkId.equals(session.path("payment_link").asText())
-                    || !"subscription".equals(session.path("mode").asText())
-                    || !"paid".equals(session.path("payment_status").asText())
-                    || !session.path("livemode").isBoolean() || session.path("livemode").asBoolean()
-                    || !user.getEmail().equalsIgnoreCase(session.path("customer_details").path("email").asText())) {
-                continue;
+        String cursor = null;
+        do {
+            String path = "/v1/checkout/sessions?payment_link={id}&status=complete&limit=100";
+            if (cursor != null) path += "&starting_after=" + cursor;
+            JsonNode sessions = get(path, linkId);
+            JsonNode data = sessions.path("data");
+            for (JsonNode session : data) {
+                if (!state.reference.equals(session.path("client_reference_id").asText())
+                        || !linkId.equals(session.path("payment_link").asText())
+                        || !"subscription".equals(session.path("mode").asText())
+                        || !"paid".equals(session.path("payment_status").asText())
+                        || !session.path("livemode").isBoolean() || session.path("livemode").asBoolean()
+                        || !user.getEmail().equalsIgnoreCase(session.path("customer_details").path("email").asText())) {
+                    continue;
+                }
+                if (reconcile(state, session.path("subscription").asText(), session.path("customer").asText())) return;
             }
-            if (reconcile(state, session.path("subscription").asText(), session.path("customer").asText())) return;
-        }
+            if (!sessions.path("has_more").asBoolean() || data.isEmpty()) return;
+            String next = data.path(data.size() - 1).path("id").asText();
+            if (!next.matches("cs_[A-Za-z0-9_]+") || next.equals(cursor)) return;
+            cursor = next;
+        } while (true);
     }
 
     private boolean reconcile(StripeMembership state, String subscriptionId, String expectedCustomer) {
