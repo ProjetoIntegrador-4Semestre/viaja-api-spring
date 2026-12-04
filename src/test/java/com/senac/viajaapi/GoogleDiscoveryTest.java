@@ -35,7 +35,7 @@ class GoogleDiscoveryTest {
     }
 
     @Test
-    void selectsTheDemoWithoutAKeyOrWhenExplicitlyRequested() {
+    void requiresExplicitSelectionForDemoData() {
         var client = mock(GooglePlacesClient.class);
         var google = mock(LocalProvider.class);
         when(google.source()).thenReturn(LocalSource.GOOGLE);
@@ -43,7 +43,7 @@ class GoogleDiscoveryTest {
         when(demo.source()).thenReturn(LocalSource.MOCK);
 
         assertThat(new ProviderRouter(List.of(google, demo), "auto", client).defaultSource())
-                .isEqualTo(LocalSource.MOCK);
+                .isEqualTo(LocalSource.GOOGLE);
         when(client.isConfigured()).thenReturn(true);
         assertThat(new ProviderRouter(List.of(google, demo), "mock", client).defaultSource())
                 .isEqualTo(LocalSource.MOCK);

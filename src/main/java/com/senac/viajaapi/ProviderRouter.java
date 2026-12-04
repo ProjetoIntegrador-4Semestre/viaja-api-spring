@@ -25,7 +25,7 @@ public class ProviderRouter {
         this.providers = new EnumMap<>(LocalSource.class);
         providers.forEach(provider -> this.providers.put(provider.source(), provider));
         this.defaultSource = "auto".equalsIgnoreCase(defaultSource.trim())
-                ? (google != null && google.isConfigured() ? LocalSource.GOOGLE : LocalSource.MOCK)
+                ? LocalSource.GOOGLE
                 : LocalSource.fromValue(defaultSource);
         provider(this.defaultSource);
     }

@@ -54,15 +54,13 @@ class AiStreamingTest {
         }
     }
 
-    @Test void demoFallbackKeepsChatAndPlanContracts(){
-        var json=JsonMapper.builder().build();
-        var gateway=new OpenAiGateway("key","model",json);
-        var chat=gateway.fallback("{\"mode\":\"chat\"}","Ajude com meu orçamento");
-        assertTrue(chat.reply().startsWith("Modo demonstrativo:"));
-        assertTrue(chat.stops().isEmpty());
-        var plan=gateway.fallback("{\"mode\":\"plan\",\"days\":2,\"places\":[{\"id\":10},{\"id\":11},{\"id\":12},{\"id\":13}]}","Planeje");
-        assertEquals(4,plan.stops().size());
-        assertEquals(List.of(1,2,1,2),plan.stops().stream().map(ItineraryController.Stop::day).toList());
-        assertEquals(List.of(1,1,2,2),plan.stops().stream().map(ItineraryController.Stop::orderIndex).toList());
+    @Test void missingProviderConfigurationFailsWithoutSimulatedContent(){
+        var gateway=new OpenAiGateway("","",JsonMapper.builder().build());
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->gateway.respond("{}","Hello",List.of()));
+        var delivered=new StringBuilder();
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->gateway.respondStreaming("{}","Hello",List.of(),delivered::append));
+        assertTrue(delivered.isEmpty());
     }
 }

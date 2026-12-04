@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
     "spring.datasource.url=jdbc:h2:mem:http-contract","spring.jpa.hibernate.ddl-auto=create-drop",
     "spring.jpa.show-sql=false","spring.h2.console.enabled=false","spring.main.banner-mode=off",
     "logging.level.root=ERROR","viaja.jwt.secret=test-only-http-signing-key-with-more-than-thirty-two-bytes",
-    "viaja.ai.key=","viaja.mail.key=","viaja.google.client-id=",
+    "viaja.ai.key=","viaja.mail.key=","viaja.google.client-id=","viaja.locals.provider=mock",
     "viaja.auth-attempts.requests-per-minute=100"
 })
 class HttpContractTest {

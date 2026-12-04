@@ -29,7 +29,7 @@ public class GoogleLocalProvider implements LocalProvider {
 
     DiscoveryController.DiscoveryPage discover(String query, City city, String type,
             Float minRating, String priceLevel, int page, int size, String token, String sort) {
-        String destination = city == null ? "" : ", " + city.getName() + ", " + city.getState() + ", Brasil";
+        String destination = city == null ? "" : ", " + city.getName() + ", " + city.getState() + ", " + city.getCountry();
         String text = (query.isBlank() ? DiscoveryController.GOOGLE_TYPES.getOrDefault(type == null ? "" : type, "lugares para visitar") : query.trim()) + destination;
         var response = client.discover(text, type, minRating, priceLevel, size, token);
         if (response == null) return new DiscoveryController.DiscoveryPage(List.of(), 0, page, false, null);

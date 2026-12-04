@@ -41,8 +41,8 @@ public class OpenAiGateway implements AiGateway {
             for(var output:response.path("output"))for(var content:output.path("content"))if("output_text".equals(content.path("type").asText()))text+=content.path("text").asText();
             return json.readValue(text,Result.class);
         }catch(Exception failure){
-            log.warn("AI provider failed; using the explicit demo response: {}",failure.getClass().getSimpleName());
-            return fallback(context,prompt);
+            log.warn("AI provider failed: {}",failure.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider unavailable");
         }
     }
     public Result respondStreaming(String context,String prompt,List<Map<String,String>> history,Consumer<String> onDelta){
@@ -82,45 +82,8 @@ public class OpenAiGateway implements AiGateway {
             return result;
         }catch(Exception failure){
             if(delivered[0])throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI stream interrupted before validation");
-            log.warn("AI streaming failed; using the explicit demo response: {}",failure.getClass().getSimpleName());
-            Result result=fallback(context,prompt);
-            emitFallback(result.reply(),onDelta);
-            return result;
-        }
-    }
-    Result fallback(String context,String prompt){
-        JsonNode data=json.readTree(context);
-        if("plan".equals(data.path("mode").asText())){
-            int days=Math.max(1,data.path("days").asInt(1));
-            var orderByDay=new HashMap<Integer,Integer>();
-            var selected=new ArrayList<ItineraryController.Stop>();
-            int limit=Math.min(data.path("places").size(),Math.min(12,days*3));
-            for(int index=0;index<limit;index++){
-                int day=index%days+1;
-                int order=orderByDay.merge(day,1,Integer::sum);
-                long localId=data.path("places").get(index).path("id").asLong();
-                selected.add(new ItineraryController.Stop(localId,day,order,"Sugestão demonstrativa; confirme horário, preço e disponibilidade.",null,false));
-            }
-            return new Result("Modo demonstrativo: preparei uma proposta com "+selected.size()+" paradas do catálogo. Revise os dados e aprove somente se fizer sentido para a viagem.",selected);
-        }
-        String normalized=prompt.toLowerCase(Locale.ROOT);
-        String guidance=normalized.contains("orçamento")||normalized.contains("gasto")
-                ?"separe o orçamento por transporte, hospedagem, alimentação e uma reserva para imprevistos"
-                :normalized.contains("trabalho")
-                ?"reserve intervalos entre compromissos e confirme deslocamentos antes do dia"
-                :"confirme horários, preços e disponibilidade diretamente com os locais antes da visita";
-        return new Result("Modo demonstrativo: "+guidance+". O provedor de IA está temporariamente indisponível, mas seu planejamento continua preservado.",List.of());
-    }
-    private void emitFallback(String reply,Consumer<String> onDelta){
-        int start=0;
-        while(start<reply.length()){
-            int end=Math.min(reply.length(),start+32);
-            if(end<reply.length()){
-                int boundary=reply.lastIndexOf(' ',end);
-                if(boundary>start)end=boundary+1;
-            }
-            onDelta.accept(reply.substring(start,end));
-            start=end;
+            log.warn("AI streaming failed: {}",failure.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider unavailable");
         }
     }
     private Map<String,Object> payload(String context,String prompt,List<Map<String,String>> history,boolean stream){

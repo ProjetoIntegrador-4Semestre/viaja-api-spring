@@ -4,7 +4,7 @@ A API do Viajá é o servidor do app Android. Ela responde às buscas no catálo
 
 O servidor usa Java e Spring Boot. Os dados são acessados via Spring Data JPA e, no ambiente local padrão, ficam em um banco H2 em memória. Ao iniciar com o banco vazio, a API carrega cidades, lugares e contas de demonstração para que o app possa ser testado logo depois de instalado. A conta `rafael@email.com` recebe oito viagens com três paradas cada, lugares salvos, interesses e anotações; todos esses registros usam o catálogo demonstrativo e não fazem chamadas ao Google.
 
-Os lugares usam um modelo comum para qualquer origem de dados. Por padrão, o modo `auto` usa Google Places quando há uma chave de servidor e usa o catálogo demonstrativo em H2 quando a chave está ausente. Defina `VIAJA_LOCALS_PROVIDER=mock` para forçar a demo ou `VIAJA_LOCALS_PROVIDER=google` para exigir Google Places.
+Os lugares usam um modelo comum para qualquer origem de dados. Por padrão, o modo `auto` exige Google Places e informa indisponibilidade quando a chave está ausente. Defina `VIAJA_LOCALS_PROVIDER=mock` para forçar a demo ou `VIAJA_LOCALS_PROVIDER=google` para exigir Google Places.
 
 ## Recursos usados pelo app
 
@@ -76,7 +76,7 @@ export VIAJA_AI_KEY="sua-chave"
 export VIAJA_AI_MODEL="seu-modelo"
 ```
 
-Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. Se as credenciais estiverem configuradas e o provedor falhar, a Vi identifica a resposta como **modo demonstrativo** e usa somente regras locais e lugares do catálogo; ela não inventa uma resposta externa bem-sucedida. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
+Sem essas duas variáveis, as rotas continuam disponíveis, mas a cota informa que o provedor está indisponível. Se o provedor falhar, a Vi informa indisponibilidade e permite tentar novamente; não produz respostas ou roteiros demonstrativos. A API valida os lugares, dias, horários e formato da proposta antes de permitir a aplicação. Repetir a mesma requisição não duplica mensagens nem paradas.
 
 O Android envia mensagens para `POST /ai/sessions/{id}/messages/stream`. A resposta usa Server-Sent Events: `ready` confirma o pedido, `delta` entrega texto incremental e `complete` traz o turno canônico já validado e persistido. Se a conexão cair, repetir o mesmo `requestId` recupera o resultado sem consumir a solicitação duas vezes.
 
