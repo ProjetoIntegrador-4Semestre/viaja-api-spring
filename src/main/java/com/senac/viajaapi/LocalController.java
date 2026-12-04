@@ -103,6 +103,10 @@ public class LocalController {
     public EntityModel<PlaceResponse> getPlaceById(@Parameter(description = "Identificador do lugar no provider configurado") @PathVariable String id) {
         PlaceResponse place = providerRouter.getById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lugar nao encontrado com ID: " + id));
+        if (LocalSource.GOOGLE.value().equals(place.getSource()) && id.startsWith("google:")) {
+            repository.findBySourceAndSourceId(LocalSource.GOOGLE, place.getSourceId())
+                    .ifPresent(local -> place.setLocalId(local.getId()));
+        }
         return EntityModel.of(place,
                 linkTo(methodOn(LocalController.class).getPlaceById(id)).withSelfRel(),
                 linkTo(methodOn(LocalController.class).getAllPlaces(Pageable.unpaged())).withRel("places"));

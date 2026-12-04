@@ -2,7 +2,7 @@ package com.senac.viajaapi;
 
 import java.util.List;
 
-record GooglePlacesResponse(List<GooglePlace> places) {
+record GooglePlacesResponse(List<GooglePlace> places, String nextPageToken) {
 }
 
 record GooglePlace(

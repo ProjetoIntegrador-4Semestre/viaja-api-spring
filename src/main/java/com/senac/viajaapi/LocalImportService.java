@@ -23,6 +23,10 @@ public class LocalImportService {
 
     @Transactional
     public PlaceResponse importPlace(String id) {
+        if (id != null && id.startsWith("google:")) {
+            var stored = repository.findBySourceAndSourceId(LocalSource.GOOGLE, id.substring("google:".length()));
+            if (stored.isPresent()) return mapper.toResponse(stored.get());
+        }
         PlaceResponse place = providerRouter.getById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Place was not found"));
         LocalSource source = LocalSource.fromValue(place.getSource());

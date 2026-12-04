@@ -57,8 +57,10 @@ public class GooglePlaceMapper {
     }
 
     private List<String> categories(GooglePlace place) {
-        if (place.types() != null && !place.types().isEmpty()) return place.types();
-        return place.primaryType() == null ? List.of() : List.of(place.primaryType());
+        var categories = new java.util.LinkedHashSet<String>();
+        if (place.primaryType() != null) categories.add(place.primaryType());
+        if (place.types() != null) categories.addAll(place.types());
+        return List.copyOf(categories);
     }
 
     private String openingHours(GoogleOpeningHours hours) {

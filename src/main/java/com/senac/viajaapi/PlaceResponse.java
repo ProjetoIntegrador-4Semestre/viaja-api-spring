@@ -5,6 +5,7 @@ import java.util.List;
 public class PlaceResponse {
 
     private String id;
+    private Long localId;
     private String source;
     private String sourceId;
     private String name;
@@ -54,6 +55,9 @@ public class PlaceResponse {
         this.openNow = openNow;
         this.tags = tags;
     }
+
+    public Long getLocalId() { return localId; }
+    public void setLocalId(Long localId) { this.localId = localId; }
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }

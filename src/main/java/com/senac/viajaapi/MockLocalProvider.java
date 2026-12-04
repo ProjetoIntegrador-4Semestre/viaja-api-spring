@@ -26,7 +26,8 @@ public class MockLocalProvider implements LocalProvider {
 
     @Override
     public List<PlaceResponse> search(LocalSearchRequest request) {
-        if (!request.hasQuery()) return localRepository.findAll().stream().map(mapper::toResponse).toList();
+        var catalog = localRepository.findAll().stream().filter(local -> local.getSource() != LocalSource.GOOGLE);
+        if (!request.hasQuery()) return catalog.map(mapper::toResponse).toList();
 
         String term = request.query().toLowerCase(Locale.ROOT);
         List<Long> cityIds = cityRepository.findAll().stream()
@@ -34,7 +35,7 @@ public class MockLocalProvider implements LocalProvider {
                 .map(City::getId)
                 .toList();
 
-        return localRepository.findAll().stream()
+        return catalog
                 .filter(local -> matches(local, term, cityIds))
                 .map(mapper::toResponse)
                 .toList();
