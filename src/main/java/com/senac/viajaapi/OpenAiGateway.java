@@ -31,6 +31,7 @@ public class OpenAiGateway implements AiGateway {
     }
     public Result respond(String context,String prompt,List<Map<String,String>> history){
         if(!configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider not configured");
+        if(model.startsWith("gemini-"))return respondGemini(context,prompt,history,null);
         try{
             var factory=new org.springframework.http.client.JdkClientHttpRequestFactory(java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build());
             factory.setReadTimeout(Duration.ofSeconds(40));
@@ -47,6 +48,7 @@ public class OpenAiGateway implements AiGateway {
     }
     public Result respondStreaming(String context,String prompt,List<Map<String,String>> history,Consumer<String> onDelta){
         if(!configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider not configured");
+        if(model.startsWith("gemini-"))return respondGemini(context,prompt,history,onDelta);
         var delivered=new boolean[]{false};
         try{
             var request=HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
@@ -84,6 +86,69 @@ public class OpenAiGateway implements AiGateway {
             if(delivered[0])throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI stream interrupted before validation");
             log.warn("AI streaming failed: {}",failure.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"AI provider unavailable");
+        }
+    }
+    private Result respondGemini(String context,String prompt,List<Map<String,String>> history,Consumer<String> onDelta){
+        try{
+            JsonNode common=json.valueToTree(payload(context,prompt,history,false));
+            var contents=new ArrayList<Map<String,Object>>();
+            for(JsonNode message:common.path("input")){
+                String role=message.path("role").asText();
+                if("developer".equals(role))continue;
+                contents.add(Map.of("role","assistant".equals(role)?"model":"user",
+                        "parts",List.of(Map.of("text",message.path("content").asText()))));
+            }
+            var body=Map.of("systemInstruction",Map.of("parts",List.of(Map.of("text",common.path("input").path(0).path("content").asText()))),
+                    "contents",contents,"generationConfig",Map.of("responseMimeType","application/json",
+                            "responseJsonSchema",common.path("text").path("format").path("schema"),"maxOutputTokens",8192));
+            if(!model.matches("gemini-[A-Za-z0-9._-]+"))throw new IllegalArgumentException("Invalid Gemini model");
+            String method=onDelta==null?":generateContent":":streamGenerateContent?alt=sse";
+            var request=HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"+model+method))
+                    .timeout(Duration.ofSeconds(45)).header("x-goog-api-key",key)
+                    .header("Content-Type",MediaType.APPLICATION_JSON_VALUE)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body))).build();
+            var response=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()
+                    .send(request,HttpResponse.BodyHandlers.ofInputStream());
+            try(var input=response.body()){
+                if(response.statusCode()<200||response.statusCode()>=300){
+                    log.warn("Gemini request failed with HTTP {}",response.statusCode());
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Gemini provider unavailable");
+                }
+                var text=new StringBuilder();
+                boolean completed=false;
+                if(onDelta==null){
+                    JsonNode candidate=json.readTree(input.readAllBytes()).path("candidates").path(0);
+                    appendGeminiText(candidate,text,null);
+                    completed="STOP".equals(candidate.path("finishReason").asText());
+                }else{
+                    var extractor=new ReplyDeltaExtractor(onDelta);
+                    var reader=new BufferedReader(new InputStreamReader(input,java.nio.charset.StandardCharsets.UTF_8));
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        if(!line.startsWith("data:"))continue;
+                        JsonNode candidate=json.readTree(line.substring(5).trim()).path("candidates").path(0);
+                        appendGeminiText(candidate,text,extractor);
+                        if(candidate.has("finishReason")){
+                            completed="STOP".equals(candidate.path("finishReason").asText());
+                            if(!completed)throw new IllegalStateException("Gemini generation incomplete");
+                        }
+                    }
+                    if(completed)extractor.finish();
+                }
+                if(!completed)throw new IllegalStateException("Gemini generation incomplete");
+                return json.readValue(text.toString(),Result.class);
+            }
+        }catch(Exception failure){
+            if(failure instanceof InterruptedException)Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Gemini response unavailable");
+        }
+    }
+    private void appendGeminiText(JsonNode candidate,StringBuilder text,ReplyDeltaExtractor extractor){
+        for(JsonNode part:candidate.path("content").path("parts")){
+            if(part.path("thought").asBoolean(false))continue;
+            String delta=part.path("text").asText("");
+            text.append(delta);
+            if(extractor!=null)extractor.accept(delta);
         }
     }
     private Map<String,Object> payload(String context,String prompt,List<Map<String,String>> history,boolean stream){

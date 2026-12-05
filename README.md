@@ -69,7 +69,7 @@ Use o valor completo `Bearer ...` retornado em `Authorization` para chamar as ro
 
 O perfil guarda os interesses escolhidos e um nível de 0 a 100 entre turismo e trabalho. A Vi recebe esse nível, os interesses, a duração, o orçamento, o catálogo da cidade e o roteiro atual. Conversas comuns apenas respondem; pedidos de planejamento devolvem uma proposta estruturada que só altera o roteiro depois da aprovação no app.
 
-Para habilitar respostas reais, configure uma chave e um modelo compatível com a Responses API:
+Para habilitar respostas reais, configure chave e modelo do mesmo provedor. Modelos com prefixo `gemini-` usam a API nativa Gemini (`generateContent` e `streamGenerateContent`); os demais usam OpenAI Responses:
 
 ```sh
 export VIAJA_AI_KEY="sua-chave"
