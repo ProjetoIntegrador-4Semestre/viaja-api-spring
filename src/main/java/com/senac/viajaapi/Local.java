@@ -31,8 +31,10 @@ public class Local {
 
     private String address;
 
+    @Column(precision = 10, scale = 7)
     private BigDecimal lat;
 
+    @Column(precision = 10, scale = 7)
     private BigDecimal lng;
 
     private Integer price;
@@ -42,19 +44,21 @@ public class Local {
     @Column(name = "rating_count")
     private Integer ratingCount;
 
-    @Column(name = "opening_hours")
+    @Column(name = "opening_hours", length = 8192)
     private String openingHours;
 
+    @Column(length = 8192)
     private String description;
 
     private String phone;
 
+    @Column(length = 2048)
     private String website;
 
-    @Column(name = "google_maps_uri")
+    @Column(name = "google_maps_uri", length = 2048)
     private String googleMapsUri;
 
-    @Column(name = "photo_name")
+    @Column(name = "photo_name", length = 8192)
     private String photoName;
 
     @Column(name = "price_hint")

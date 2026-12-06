@@ -52,7 +52,8 @@ class GoogleDiscoveryTest {
     private GooglePlace place(String id, String city, double rating) {
         return new GooglePlace(id, new GoogleText(id, "pt-BR"), null, List.of(
                 new GoogleAddressComponent(city, city, List.of("administrative_area_level_2")),
-                new GoogleAddressComponent("São Paulo", "SP", List.of("administrative_area_level_1"))),
+                new GoogleAddressComponent("São Paulo", "SP", List.of("administrative_area_level_1")),
+                new GoogleAddressComponent("Brasil", "BR", List.of("country"))),
                 null, "museum", List.of("museum"), rating, null, null, null, null, null, null, null, null);
     }
 }

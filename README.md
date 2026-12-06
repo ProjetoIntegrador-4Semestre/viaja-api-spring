@@ -2,7 +2,7 @@
 
 A API do Viajá é o servidor do app Android. Ela responde às buscas no catálogo de destinos, autentica quem entra no app e guarda os lugares salvos e os roteiros de cada conta. [Repositório do app Android](https://github.com/ProjetoIntegrador-4Semestre/ViaJa).
 
-O servidor usa Java e Spring Boot. Os dados são acessados via Spring Data JPA e, no ambiente local padrão, ficam em um banco H2 em memória. Ao iniciar com o banco vazio, a API carrega cidades, lugares e contas de demonstração para que o app possa ser testado logo depois de instalado. A conta `rafael@email.com` recebe oito viagens com três paradas cada, lugares salvos, interesses e anotações; todos esses registros usam o catálogo demonstrativo e não fazem chamadas ao Google.
+O servidor usa Java e Spring Boot. Os dados são acessados via Spring Data JPA e ficam em H2 em arquivo por padrão, sem cidades, lugares ou contas demonstrativas automáticas. Para uma instância de demonstração isolada, habilite explicitamente `VIAJA_SEED_ENABLED=true` e `VIAJA_LOCALS_PROVIDER=mock`. Esses dados não representam consultas reais ao Google.
 
 Os lugares usam um modelo comum para qualquer origem de dados. Por padrão, o modo `auto` exige Google Places e informa indisponibilidade quando a chave está ausente. Defina `VIAJA_LOCALS_PROVIDER=mock` para forçar a demo ou `VIAJA_LOCALS_PROVIDER=google` para exigir Google Places.
 
@@ -41,7 +41,7 @@ export VIAJA_JWT_SECRET="uma-chave-aleatoria-com-ao-menos-32-bytes"
 java -jar target/api-viaja-0.0.1-SNAPSHOT.jar --server.port=18080
 ```
 
-O primeiro comando compila, testa e empacota o projeto. O segundo inicia a API na porta 18080, usada também nas instruções do app e no script de verificação. Sem o argumento `--server.port`, a API usa a porta 8080. No perfil padrão, os dados locais são recriados a cada inicialização.
+O primeiro comando compila, testa e empacota o projeto. O segundo inicia a API na porta 18080, usada também nas instruções do app e no script de verificação. Sem o argumento `--server.port`, a API usa a porta 8080. No perfil padrão, os dados locais são preservados em `data/viaja`. No Render, configure um disco durável e `VIAJA_DATABASE_URL` apontando para ele; arquivos no disco efêmero não sobrevivem a uma nova implantação. O perfil `stripe-sandbox` também aceita essa variável. `ddl-auto=update` não substitui backup e revisão de migração de um banco existente.
 
 `GET /health` é público e devolve apenas o estado básico do processo para verificações da hospedagem. O console H2 e o log de SQL ficam desligados por padrão; habilite-os localmente com `VIAJA_H2_CONSOLE_ENABLED=true` e `VIAJA_SHOW_SQL=true` quando precisar diagnosticar o banco.
 
@@ -55,7 +55,7 @@ A API trata repetições no domínio em vez de guardar respostas HTTP em memóri
 
 A API não habilita CORS globalmente porque o cliente oficial é nativo e o Swagger é servido na mesma origem. Erros controlados usam `application/problem+json`. A exclusão de conta exige a senha atual nas contas locais e remove, na mesma transação, viagens, planejamento, salvos, avaliações, conversas e vínculos da conta.
 
-Com o servidor em execução, abra [Swagger UI](http://localhost:18080/swagger-ui/index.html) para explorar as rotas ou consulte o [documento OpenAPI](http://localhost:18080/v3/api-docs). Para testar o login com a conta de demonstração:
+Com o servidor em execução, abra [Swagger UI](http://localhost:18080/swagger-ui/index.html) para explorar as rotas ou consulte o [documento OpenAPI](http://localhost:18080/v3/api-docs). Em uma instância isolada com seed explicitamente habilitado, teste o login demonstrativo:
 
 ```sh
 curl -i http://localhost:18080/auth/login \
@@ -122,3 +122,15 @@ O Android abre o pagamento e o portal de assinaturas no navegador. A API recebe 
 Para testar, use um Payment Link mensal de teste e habilite o Customer Portal no mesmo sandbox. Na API, configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_LINK_ID`, `STRIPE_PRICE_ID` e `STRIPE_RETURN_URL`. A URL de retorno deve ser pública, usar HTTPS e terminar em `/billing/stripe/return`. Ative o perfil `stripe-sandbox` com `SPRING_PROFILES_ACTIVE` para guardar os vínculos em `data/`.
 
 Aponte os eventos de checkout, assinatura e fatura para `POST /billing/stripe/webhook`. Comece o pagamento pelo app e use no Stripe o mesmo e-mail da conta Viajá. Ao consultar a assinatura, a API também percorre as páginas de checkouts completos do Payment Link para recuperar pagamentos confirmados cujo webhook ainda não atualizou a conta.
+
+## Destinos e planejamento com dados reais
+
+`GET /discovery/destinations/countries` lista países ISO localizados. `GET /discovery/destinations/cities?q=Paris&country=FR` consulta cidades no Google, com no mínimo dois caracteres. O resultado contém `id` e `label`. Use o ID em `GET /discovery/places?destinationId=...` para explorar sem criar registros. Para criar uma viagem, importe o destino com `POST /discovery/destinations/cities` e corpo `{"id":"ID_GOOGLE"}`, autenticado; use o ID interno da cidade retornada.
+
+A busca Google aceita categoria, nota mínima e faixa de preço, incluindo `PRICE_LEVEL_FREE`. A ordenação disponível é `relevance`; ordenar uma página isolada por nota ou nome não garantiria ordem global. `total=-1` indica total desconhecido; use `nextPageToken` para continuar e mostre a quantidade carregada. Cidade, estado e país delimitam os resultados.
+
+A importação de lugares vincula a cidade pela identidade geográfica, preserva sete casas decimais nas coordenadas e comporta referências de fotos longas. Registros antigos sem cidade são reparados ao reimportar. Desativar seed não exclui demonstrações já gravadas.
+
+Para propostas da Vi, a API consulta e importa até 20 atrações Google do destino e usa lugares Google persistidos da cidade. Sem candidatos ou em caso de erro, informa indisponibilidade. A proposta só altera o roteiro após aprovação; repetir a aplicação não duplica paradas.
+
+Validação local: 42 testes passaram. O fluxo integrado usa Spring/H2 reais e dublês dos provedores externos para verificar importação de destino, precisão, candidatos e aplicação idempotente. Essa evidência não comprova chamadas reais Google/Gemini nem persistência no Render.

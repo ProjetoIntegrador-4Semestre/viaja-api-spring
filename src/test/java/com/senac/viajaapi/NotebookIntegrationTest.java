@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 class NotebookIntegrationTest {
     @Test
     void persistsNotesMemosAndChecklistWithOwnershipRetriesAndCleanup() {
-        try (var context = new SpringApplicationBuilder(ViajaApiApplication.class).web(WebApplicationType.NONE).run(
+        try (var context = new SpringApplicationBuilder(ViajaApiApplication.class).web(WebApplicationType.NONE).run("--viaja.seed.enabled=true","--viaja.locals.provider=mock",
         "--spring.main.lazy-initialization=true", "--spring.h2.console.enabled=false",
         "--spring.datasource.url=jdbc:h2:mem:notebook-test;DB_CLOSE_DELAY=-1", "--spring.jpa.hibernate.ddl-auto=create-drop",
         "--spring.jpa.show-sql=false", "--spring.main.banner-mode=off", "--logging.level.root=ERROR")) {

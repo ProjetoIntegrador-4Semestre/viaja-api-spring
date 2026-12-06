@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 class ExperienceIntegrationTest {
     @Test void profileDiscoveryAssistantRecoveryAndPortabilityRespectOwnershipAndState()throws Exception{
-        try(var context=new SpringApplicationBuilder(ViajaApiApplication.class).web(WebApplicationType.NONE).run("--spring.main.lazy-initialization=true","--spring.h2.console.enabled=false","--spring.datasource.url=jdbc:h2:mem:experience-test;DB_CLOSE_DELAY=-1","--spring.jpa.hibernate.ddl-auto=create-drop","--spring.jpa.show-sql=false","--spring.main.banner-mode=off","--logging.level.root=ERROR","--viaja.jwt.secret=test-only-signing-key-with-more-than-thirty-two-bytes")){
+        try(var context=new SpringApplicationBuilder(ViajaApiApplication.class).web(WebApplicationType.NONE).run("--viaja.seed.enabled=true","--viaja.locals.provider=mock","--spring.main.lazy-initialization=true","--spring.h2.console.enabled=false","--spring.datasource.url=jdbc:h2:mem:experience-test;DB_CLOSE_DELAY=-1","--spring.jpa.hibernate.ddl-auto=create-drop","--spring.jpa.show-sql=false","--spring.main.banner-mode=off","--logging.level.root=ERROR","--viaja.jwt.secret=test-only-signing-key-with-more-than-thirty-two-bytes")){
             var users=context.getBean(UserRepository.class);
             var trips=context.getBean(TripRepository.class);
             var places=context.getBean(LocalRepository.class);

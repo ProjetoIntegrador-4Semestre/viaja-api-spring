@@ -29,7 +29,8 @@ public class GoogleLocalProvider implements LocalProvider {
 
     DiscoveryController.DiscoveryPage discover(String query, City city, String type,
             Float minRating, String priceLevel, int page, int size, String token, String sort) {
-        String destination = city == null ? "" : ", " + city.getName() + ", " + city.getState() + ", " + city.getCountry();
+        String destination = city == null ? "" : ", " + java.util.stream.Stream.of(city.getName(), city.getState(), city.getCountry())
+                .filter(value -> value != null && !value.isBlank()).collect(java.util.stream.Collectors.joining(", "));
         String text = (query.isBlank() ? DiscoveryController.GOOGLE_TYPES.getOrDefault(type == null ? "" : type, "lugares para visitar") : query.trim()) + destination;
         var response = client.discover(text, type, minRating, priceLevel, size, token);
         if (response == null) return new DiscoveryController.DiscoveryPage(List.of(), 0, page, false, null);
@@ -39,15 +40,13 @@ public class GoogleLocalProvider implements LocalProvider {
             results = results.filter(place -> DiscoveryController.normalized(city.getName())
                     .equals(DiscoveryController.normalized(place.getCity()))
                     && DiscoveryController.normalized(city.getState())
-                    .equals(DiscoveryController.normalized(place.getState())));
+                    .equals(DiscoveryController.normalized(place.getState()))
+                    && DiscoveryController.normalized(city.getCountry()).equals(DiscoveryController.normalized(place.getCountry())));
         }
         if (minRating != null) results = results.filter(place -> place.getRating() != null && place.getRating() >= minRating);
-        if ("name".equals(sort)) results = results.sorted(java.util.Comparator.comparing(p -> DiscoveryController.normalized(p.getName())));
-        if ("rating".equals(sort)) results = results.sorted(java.util.Comparator.comparing(
-                PlaceResponse::getRating, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
         var places = results.toList();
         String nextToken = response.nextPageToken();
-        return new DiscoveryController.DiscoveryPage(places, places.size(), page, nextToken != null && !nextToken.isBlank(), nextToken);
+        return new DiscoveryController.DiscoveryPage(places, -1, page, nextToken != null && !nextToken.isBlank(), nextToken);
     }
 
     @Override

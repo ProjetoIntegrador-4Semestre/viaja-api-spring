@@ -13,6 +13,8 @@ import jakarta.validation.constraints.*;
 @RestController
 @RequestMapping("/ai")
 public class AiController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private AiCandidateService candidates;
     private final AiSessionRepository sessions;
     private final AiTurnRepository turns;
     private final TripAccess access;
@@ -108,7 +110,7 @@ public class AiController {
         int days=request.days()==null?0:request.days();
         if(trip!=null&&trip.getStartDate()!=null&&trip.getEndDate()!=null)days=(int)ChronoUnit.DAYS.between(trip.getStartDate(),trip.getEndDate())+1;
         if(request.kind().equals("plan")&&(trip==null||days<1||days>30))throw new IllegalArgumentException("Choose a trip and 1 to 30 days before generating a proposal");
-        var catalog=trip==null?List.<Local>of():places.findByCityIdOrderByNameAsc(trip.getCityId());
+        var catalog=trip==null?List.<Local>of():request.kind().equals("plan")&&candidates!=null?candidates.candidates(trip):places.findByCityIdOrderByNameAsc(trip.getCityId());
         var selected=interests.findById_UserId(session.ownerId,org.springframework.data.domain.Pageable.unpaged()).stream().map(i->interestNames.findById(i.getInterestId()).map(Interest::getName).orElse("")).toList();
         var context=new LinkedHashMap<String,Object>();
         context.put("mode",request.kind());

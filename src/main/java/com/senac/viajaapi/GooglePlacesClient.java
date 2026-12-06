@@ -40,11 +40,29 @@ public class GooglePlacesClient {
         Map<String, Object> body = Map.of(
                 "textQuery", query,
                 "languageCode", "pt-BR",
-                "regionCode", "BR",
                 "pageSize", 20
         );
         GooglePlacesResponse response = post("/v1/places:searchText", SEARCH_FIELDS, body);
         return response == null || response.places() == null ? List.of() : response.places();
+    }
+
+    public List<DestinationService.Suggestion> cities(String query, String country) {
+        requireConfiguration();
+        try {
+            var response = client.post().uri("/v1/places:autocomplete")
+                    .header("X-Goog-Api-Key", apiKey)
+                    .header("X-Goog-FieldMask", "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text")
+                    .body(Map.of("input", query, "languageCode", "pt-BR", "includedPrimaryTypes", List.of("(cities)"),
+                            "includedRegionCodes", List.of(country.toLowerCase(java.util.Locale.ROOT))))
+                    .retrieve().body(tools.jackson.databind.JsonNode.class);
+            var result = new java.util.ArrayList<DestinationService.Suggestion>();
+            if (response != null) for (var entry : response.path("suggestions")) {
+                var place = entry.path("placePrediction");
+                String id = place.path("placeId").asText();
+                if (!id.isBlank()) result.add(new DestinationService.Suggestion(id, place.path("text").path("text").asText()));
+            }
+            return result;
+        } catch (RestClientException exception) { throw unavailable(exception); }
     }
 
     public boolean isConfigured() {
@@ -56,7 +74,6 @@ public class GooglePlacesClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("textQuery", query);
         body.put("languageCode", "pt-BR");
-        body.put("regionCode", "BR");
         body.put("pageSize", Math.min(size, 20));
         if (type != null) {
             body.put("includedType", type);
@@ -73,7 +90,6 @@ public class GooglePlacesClient {
         Map<String, Object> circle = Map.of("center", center, "radius", request.radiusMeters());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("languageCode", "pt-BR");
-        body.put("regionCode", "BR");
         body.put("maxResultCount", 20);
         body.put("rankPreference", "POPULARITY");
         body.put("locationRestriction", Map.of("circle", circle));
@@ -89,7 +105,6 @@ public class GooglePlacesClient {
                     .uri(uriBuilder -> uriBuilder.path("/v1/places/")
                             .pathSegment(placeId)
                             .queryParam("languageCode", "pt-BR")
-                            .queryParam("regionCode", "BR")
                             .build())
                     .header("X-Goog-Api-Key", apiKey)
                     .header("X-Goog-FieldMask", DETAILS_FIELDS)

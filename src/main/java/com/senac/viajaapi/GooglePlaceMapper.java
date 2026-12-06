@@ -48,12 +48,14 @@ public class GooglePlaceMapper {
 
     private String component(GooglePlace place, List<String> acceptedTypes, boolean preferShortText) {
         if (place.addressComponents() == null) return null;
-        return place.addressComponents().stream()
-                .filter(item -> item.types() != null && item.types().stream().anyMatch(acceptedTypes::contains))
-                .map(item -> preferShortText && item.shortText() != null ? item.shortText() : item.longText())
-                .filter(value -> value != null && !value.isBlank())
-                .findFirst()
-                .orElse(null);
+        for (String type : acceptedTypes) {
+            var value = place.addressComponents().stream()
+                    .filter(item -> item.types() != null && item.types().contains(type))
+                    .map(item -> preferShortText && item.shortText() != null ? item.shortText() : item.longText())
+                    .filter(item -> item != null && !item.isBlank()).findFirst();
+            if (value.isPresent()) return value.get();
+        }
+        return null;
     }
 
     private List<String> categories(GooglePlace place) {

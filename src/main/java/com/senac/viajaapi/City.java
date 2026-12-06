@@ -14,6 +14,14 @@ public class City {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Column(unique = true, length = 512)
+    private String identityKey;
+    @jakarta.persistence.Column(unique = true)
+    private String googlePlaceId;
+    public String getIdentityKey() { return identityKey; }
+    public void setIdentityKey(String value) { identityKey = value; }
+    public String getGooglePlaceId() { return googlePlaceId; }
+    public void setGooglePlaceId(String value) { googlePlaceId = value; }
     private String name;
     private String state;
     private String country;

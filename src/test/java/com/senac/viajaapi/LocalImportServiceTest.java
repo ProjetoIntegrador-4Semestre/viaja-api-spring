@@ -26,6 +26,7 @@ class LocalImportServiceTest {
         Local existing = new Local(null, "museum", "Museum", null, null, null, null, null, null,
                 null, null, null, null, "google", "source-id", LocalDateTime.now(), LocalDateTime.now());
         existing.setId(12L);
+        existing.setCityId(1L);
         existing.setGoogleMapsUri("https://maps.google.com/example");
         existing.setPhotoName("places/source-id/photos/photo-id");
         existing.setPriceHint("$$");

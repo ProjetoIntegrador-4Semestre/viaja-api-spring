@@ -15,8 +15,10 @@ public class DiscoveryController {
             Map.entry("cafe", "Cafés"), Map.entry("bar", "Bares"), Map.entry("hotel", "Hotéis"),
             Map.entry("shopping_mall", "Shopping centers"), Map.entry("aquarium", "Aquários"),
             Map.entry("art_gallery", "Galerias de arte"), Map.entry("zoo", "Zoológicos"));
-    private static final Set<String> PRICE_LEVELS = Set.of("PRICE_LEVEL_INEXPENSIVE", "PRICE_LEVEL_MODERATE",
+    private static final Set<String> PRICE_LEVELS = Set.of("PRICE_LEVEL_FREE", "PRICE_LEVEL_INEXPENSIVE", "PRICE_LEVEL_MODERATE",
             "PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE");
+    @org.springframework.beans.factory.annotation.Autowired
+    private DestinationService destinations;
     private final ProviderRouter router;
     private final GoogleLocalProvider google;
     private final LocalRepository places;
@@ -43,7 +45,7 @@ public class DiscoveryController {
         return Normalizer.normalize(text==null?"":text,Normalizer.Form.NFD).replaceAll("\\p{M}","").trim().toLowerCase(Locale.ROOT);
     }
     @GetMapping("/options") public Options options(){
-        if (usesGoogle()) return new Options(cities.findAll(), GOOGLE_TYPES.keySet().stream().sorted().toList(), "google");
+        if (usesGoogle()) return new Options(List.of(), GOOGLE_TYPES.keySet().stream().sorted().toList(), "google");
         return new Options(cities.findAll(), places.findAll().stream().filter(this::isCatalogPlace)
                 .map(Local::getType).filter(Objects::nonNull).distinct().sorted().toList(), "mock");
     }
@@ -57,18 +59,21 @@ public class DiscoveryController {
 
     public DiscoveryPage search(String q, Long cityId, String type, Integer maxPrice, Float minRating,
             String sort, int page, int size) {
-        return search(q, cityId, type, maxPrice, minRating, sort, page, size, null, null);
+        return search(q, cityId, type, maxPrice, minRating, sort, page, size, null, null, null);
     }
 
-    @GetMapping("/places") public DiscoveryPage search(@RequestParam(defaultValue="")String q,@RequestParam(required=false)Long cityId,@RequestParam(required=false)String type,@RequestParam(required=false)Integer maxPrice,@RequestParam(required=false)Float minRating,@RequestParam(defaultValue="name")String sort,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,
-            @RequestParam(required=false)String pageToken,@RequestParam(required=false)String priceLevel){
+    public DiscoveryPage search(String q, Long cityId, String type, Integer maxPrice, Float minRating,
+            String sort, int page, int size, String pageToken, String priceLevel) {
+        return search(q, cityId, type, maxPrice, minRating, sort, page, size, pageToken, priceLevel, null);
+    }
+    @GetMapping("/places") public DiscoveryPage search(@RequestParam(defaultValue="")String q,@RequestParam(required=false)Long cityId,@RequestParam(required=false)String type,@RequestParam(required=false)Integer maxPrice,@RequestParam(required=false)Float minRating,@RequestParam(defaultValue="relevance")String sort,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,
+            @RequestParam(required=false)String pageToken,@RequestParam(required=false)String priceLevel,@RequestParam(required=false)String destinationId){
         if(page<0||size<1||size>100||maxPrice!=null&&maxPrice<0||minRating!=null&&(!Float.isFinite(minRating)||minRating<0||minRating>5)||q.length()>200||!Set.of("name","rating","price","relevance").contains(sort))throw new IllegalArgumentException("Invalid search");
         if (usesGoogle()) {
-            // Legacy clients can browse the first page without a token.
             if (page > 0 && (pageToken == null || pageToken.isBlank())) {
                 return new DiscoveryPage(List.of(), 0, page, false, null);
             }
-            if (maxPrice != null || "price".equals(sort)
+            if (maxPrice != null || !"relevance".equals(sort)
                     || priceLevel != null && !PRICE_LEVELS.contains(priceLevel)
                     || type != null && !GOOGLE_TYPES.containsKey(type)
                     || pageToken != null && pageToken.length() > 4096) {
@@ -76,6 +81,7 @@ public class DiscoveryController {
             }
             City city = cityId == null ? null : cities.findById(cityId)
                     .orElseThrow(() -> new IllegalArgumentException("City not found"));
+            if (destinationId != null) city = destinations.resolve(destinationId);
             return google.discover(q, city, type, minRating, priceLevel, page, size, pageToken, sort);
         }
         Map<Long,String> cityNames=new HashMap<>();

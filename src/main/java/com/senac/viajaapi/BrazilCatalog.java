@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "viaja.seed.enabled", havingValue = "true")
 @Order(1)
 public class BrazilCatalog implements CommandLineRunner {
     private final CityRepository cities;

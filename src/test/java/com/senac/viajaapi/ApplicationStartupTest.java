@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Pageable;
 
-@SpringBootTest
+@SpringBootTest(properties={"viaja.seed.enabled=true","viaja.locals.provider=mock","spring.datasource.url=jdbc:h2:mem:startup-test","spring.jpa.hibernate.ddl-auto=create-drop"})
 class ApplicationStartupTest {
 
     @Autowired

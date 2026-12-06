@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Configuration
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "viaja.seed.enabled", havingValue = "true", matchIfMissing = true)
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "viaja.seed.enabled", havingValue = "true")
 public class LoadDatabase {
 
     private static final Logger log = LoggerFactory.getLogger(LoadDatabase.class);
