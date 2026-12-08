@@ -19,7 +19,7 @@ import org.springframework.http.HttpStatus;
 public class GooglePlacesClient {
 
     private static final String SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.primaryType,places.types,places.rating,places.userRatingCount,places.priceLevel,places.regularOpeningHours,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.editorialSummary,places.photos";
-    private static final String DETAILS_FIELDS = "id,displayName,formattedAddress,addressComponents,location,primaryType,types,rating,userRatingCount,priceLevel,regularOpeningHours,nationalPhoneNumber,websiteUri,googleMapsUri,editorialSummary,photos";
+    private static final String DETAILS_FIELDS = "viewport,id,displayName,formattedAddress,addressComponents,location,primaryType,types,rating,userRatingCount,priceLevel,regularOpeningHours,nationalPhoneNumber,websiteUri,googleMapsUri,editorialSummary,photos";
 
     private final String apiKey;
     private final RestClient client;
@@ -52,8 +52,7 @@ public class GooglePlacesClient {
             var response = client.post().uri("/v1/places:autocomplete")
                     .header("X-Goog-Api-Key", apiKey)
                     .header("X-Goog-FieldMask", "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text")
-                    .body(Map.of("input", query, "languageCode", "pt-BR", "includedPrimaryTypes", List.of("(cities)"),
-                            "includedRegionCodes", List.of(country.toLowerCase(java.util.Locale.ROOT))))
+                    .body(autocompleteBody(query, country))
                     .retrieve().body(tools.jackson.databind.JsonNode.class);
             var result = new java.util.ArrayList<DestinationService.Suggestion>();
             if (response != null) for (var entry : response.path("suggestions")) {
@@ -65,13 +64,28 @@ public class GooglePlacesClient {
         } catch (RestClientException exception) { throw unavailable(exception); }
     }
 
+    private Map<String, Object> autocompleteBody(String query, String country) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("input", query);
+        body.put("languageCode", "pt-BR");
+        body.put("includedPrimaryTypes", List.of("(cities)"));
+        if (country != null && !country.isBlank()) body.put("includedRegionCodes", List.of(country.toLowerCase(java.util.Locale.ROOT)));
+        return body;
+    }
+
     public boolean isConfigured() {
         return apiKey != null && !apiKey.isBlank();
     }
 
     GooglePlacesResponse discover(String query, String type, Float minRating, String priceLevel,
             int size, String pageToken) {
+        return discover(query, type, minRating, priceLevel, size, pageToken, null);
+    }
+
+    GooglePlacesResponse discover(String query, String type, Float minRating, String priceLevel,
+            int size, String pageToken, SearchArea area) {
         Map<String, Object> body = new LinkedHashMap<>();
+        if (area != null) body.put("locationRestriction", area.restriction());
         body.put("textQuery", query);
         body.put("languageCode", "pt-BR");
         body.put("pageSize", Math.min(size, 20));

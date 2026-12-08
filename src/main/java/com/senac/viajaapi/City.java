@@ -22,6 +22,10 @@ public class City {
     public void setIdentityKey(String value) { identityKey = value; }
     public String getGooglePlaceId() { return googlePlaceId; }
     public void setGooglePlaceId(String value) { googlePlaceId = value; }
+    @jakarta.persistence.Transient
+    private SearchArea searchArea;
+    public SearchArea getSearchArea() { return searchArea; }
+    public void setSearchArea(SearchArea value) { searchArea = value; }
     private String name;
     private String state;
     private String country;

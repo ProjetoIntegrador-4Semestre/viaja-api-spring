@@ -20,7 +20,7 @@ public class DestinationService {
     }
     public List<Suggestion> search(String query, String country) {
         if (query == null || query.trim().length() < 2 || query.length() > 200
-                || !Set.of(Locale.getISOCountries()).contains(country)) throw new IllegalArgumentException("Invalid destination search");
+                || country != null && !country.isBlank() && !Set.of(Locale.getISOCountries()).contains(country)) throw new IllegalArgumentException("Invalid destination search");
         return google.cities(query.trim(), country);
     }
     public City resolve(String id) {
@@ -30,6 +30,11 @@ public class DestinationService {
             throw new IllegalArgumentException("Choose a city");
         var mapped = mapper.toResponse(place);
         var city = new City(mapped.getCity() == null ? mapped.getName() : mapped.getCity(), mapped.getState(), mapped.getCountry(), null);
+        if (place.viewport() != null && place.viewport().low() != null && place.viewport().high() != null) {
+            var low = place.viewport().low();
+            var high = place.viewport().high();
+            city.setSearchArea(new SearchArea(low.latitude(), low.longitude(), high.latitude(), high.longitude()));
+        }
         city.setGooglePlaceId(id);
         return city;
     }

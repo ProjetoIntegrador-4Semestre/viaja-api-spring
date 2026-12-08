@@ -23,6 +23,13 @@ public class PlaceResponse {
     private String openingHours;
     private String googleMapsUri;
     private String photoName;
+    private List<Photo> photos = List.of();
+    public record Author(String displayName, String uri) {}
+    public record Photo(String name, List<Author> authors, String googleMapsUri) {
+        public Photo(String name, List<Author> authors) { this(name, authors, null); }
+    }
+    public List<Photo> getPhotos() { return photos; }
+    public void setPhotos(List<Photo> photos) { this.photos = photos; }
     private String city;
     private String state;
     private String country;

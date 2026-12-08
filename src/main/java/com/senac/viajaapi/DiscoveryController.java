@@ -98,6 +98,18 @@ public class DiscoveryController {
         long offset=(long)page*size;
         return new DiscoveryPage(result.stream().skip(offset).limit(size).map(this::view).toList(),result.size(),page,offset+size<result.size(),null);
     }
+    @GetMapping("/area") public DiscoveryPage area(@RequestParam(defaultValue="") String q,
+            @RequestParam(required=false) String type, @RequestParam(required=false) Float minRating,
+            @RequestParam(required=false) String priceLevel, @RequestParam(defaultValue="0") int page,
+            @RequestParam(required=false) String pageToken, @RequestParam double south, @RequestParam double west,
+            @RequestParam double north, @RequestParam double east) {
+        if (!usesGoogle() || q.length() > 200 || page < 0 || page > 0 && (pageToken == null || pageToken.isBlank())
+                || type != null && !GOOGLE_TYPES.containsKey(type) || priceLevel != null && !PRICE_LEVELS.contains(priceLevel)
+                || minRating != null && (!Float.isFinite(minRating) || minRating < 0 || minRating > 5)
+                || pageToken != null && pageToken.length() > 4096) throw new IllegalArgumentException("Invalid area search");
+        return google.area(q, type, minRating, priceLevel, page, pageToken, new SearchArea(south, west, north, east));
+    }
+
     public PlaceResponse view(Local p){
         var v=new PlaceResponse(p.getId().toString(),p.getSource()==null?null:p.getSource().value(),p.getSourceId(),p.getName(),p.getAddress(),p.getLat()==null?null:p.getLat().doubleValue(),p.getLng()==null?null:p.getLng().doubleValue(),p.getType()==null?List.of():List.of(p.getType()),p.getRating(),p.getRatingCount(),p.getPrice(),p.getPrice()==null?null:"Valor informado no catálogo; consulte a unidade e o estabelecimento.",null,null,List.of());
         v.setDescription(p.getDescription());

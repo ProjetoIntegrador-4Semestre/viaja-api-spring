@@ -35,7 +35,15 @@ public class ProviderRouter {
     }
 
     public Optional<PlaceResponse> getById(String id) {
-        if (id != null && id.matches("\\d+")) return provider(LocalSource.MOCK).getById(id);
+        if (id != null && id.matches("\\d+")) {
+            var stored = provider(LocalSource.MOCK).getById(id);
+            if (stored.isPresent() && "google".equals(stored.get().getSource()) && stored.get().getSourceId() != null) {
+                var fresh = provider(LocalSource.GOOGLE).getById(stored.get().getSourceId());
+                fresh.ifPresent(place -> place.setLocalId(Long.valueOf(id)));
+                return fresh;
+            }
+            return stored;
+        }
         int separator = id == null ? -1 : id.indexOf(':');
         if (separator > 0 && separator < id.length() - 1) {
             LocalSource source = LocalSource.fromValue(id.substring(0, separator));

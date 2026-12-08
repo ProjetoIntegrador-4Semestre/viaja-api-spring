@@ -82,6 +82,22 @@ class ProviderRouterTest {
                 .contains(URI.create("https://example.com/photo"));
     }
 
+    @Test
+    void refreshesImportedGoogleDetailsAndKeepsTheInternalId() {
+        var stored = new PlaceResponse();
+        stored.setId("42");
+        stored.setSource("google");
+        stored.setSourceId("external");
+        var fresh = new PlaceResponse();
+        fresh.setId("google:external");
+        fresh.setPhotos(List.of(new PlaceResponse.Photo("places/external/photos/fresh", List.of())));
+        var router = new ProviderRouter(List.of(provider(LocalSource.MOCK, stored), provider(LocalSource.GOOGLE, fresh)), "google");
+        var result = router.getById("42").orElseThrow();
+        assertThat(result.getLocalId()).isEqualTo(42L);
+        assertThat(result.getPhotos()).hasSize(1);
+        assertThat(result.getId()).isEqualTo("google:external");
+    }
+
     private LocalProvider provider(LocalSource source, PlaceResponse place) {
         return new LocalProvider() {
             @Override

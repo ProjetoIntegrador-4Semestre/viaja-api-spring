@@ -125,12 +125,20 @@ Aponte os eventos de checkout, assinatura e fatura para `POST /billing/stripe/we
 
 ## Destinos e planejamento com dados reais
 
-`GET /discovery/destinations/countries` lista países ISO localizados. `GET /discovery/destinations/cities?q=Paris&country=FR` consulta cidades no Google, com no mínimo dois caracteres. O resultado contém `id` e `label`. Use o ID em `GET /discovery/places?destinationId=...` para explorar sem criar registros. Para criar uma viagem, importe o destino com `POST /discovery/destinations/cities` e corpo `{"id":"ID_GOOGLE"}`, autenticado; use o ID interno da cidade retornada.
+`GET /discovery/destinations/countries` lista países ISO localizados. `GET /discovery/destinations/cities?q=Paris&country=FR` consulta cidades no Google, com no mínimo dois caracteres. Omita `country` para busca mundial. O resultado contém `id` e `label`. Use o ID em `GET /discovery/places?destinationId=...` para explorar sem criar registros. Para criar uma viagem, importe o destino com `POST /discovery/destinations/cities` e corpo `{"id":"ID_GOOGLE"}`, autenticado; use o ID interno da cidade retornada.
 
-A busca Google aceita categoria, nota mínima e faixa de preço, incluindo `PRICE_LEVEL_FREE`. A ordenação disponível é `relevance`; ordenar uma página isolada por nota ou nome não garantiria ordem global. `total=-1` indica total desconhecido; use `nextPageToken` para continuar e mostre a quantidade carregada. Cidade, estado e país delimitam os resultados.
+A busca Google aceita categoria, nota mínima e faixa de preço, incluindo `PRICE_LEVEL_FREE`. A ordenação disponível é `relevance`; ordenar uma página isolada por nota ou nome não garantiria ordem global. `total=-1` indica total desconhecido; use `nextPageToken` para continuar e mostre a quantidade carregada. O viewport do destino Google delimita a busca, sem descartar lugares por diferenças textuais de abreviação de estado. Territórios são excluídos dos resultados visitáveis.
 
 A importação de lugares vincula a cidade pela identidade geográfica, preserva sete casas decimais nas coordenadas e comporta referências de fotos longas. Registros antigos sem cidade são reparados ao reimportar. Desativar seed não exclui demonstrações já gravadas.
 
 Para propostas da Vi, a API consulta e importa até 20 atrações Google do destino e usa lugares Google persistidos da cidade. Sem candidatos ou em caso de erro, informa indisponibilidade. A proposta só altera o roteiro após aprovação; repetir a aplicação não duplica paradas.
 
 Validação local: 42 testes passaram. O fluxo integrado usa Spring/H2 reais e dublês dos provedores externos para verificar importação de destino, precisão, candidatos e aplicação idempotente. Essa evidência não comprova chamadas reais Google/Gemini nem persistência no Render.
+
+## Exploração por mapa e galeria
+
+`GET /discovery/area?south=48.82&west=2.25&north=48.9&east=2.4&type=museum` busca na área visível. Aceita também `q`, `minRating`, `priceLevel`, `page` e `pageToken`. Mantenha todos os filtros e limites ao continuar uma página. Coordenadas inválidas são rejeitadas; resultados sem posição ou fora da área não aparecem no mapa.
+
+Detalhes Google incluem `photos`: cada item contém `name`, `authors` (`displayName`, `uri`) e `googleMapsUri` quando fornecido. Resolva a imagem por `/places/photos?name=...`; carregue conforme a navegação da galeria e exiba seus créditos. Consultar um ID interno de lugar Google busca os detalhes atuais no provedor e preserva `localId`.
+
+Validação de 01/01/2027: `clean verify` passou 43 testes. Render respondeu após 168,6 segundos; busca, continuação e detalhes reais foram consultados. A versão nova, executada localmente sem seed com Google real, retornou 20 lugares de Paris mais 18 novos na continuação, 20 museus em busca por área e 10 fotos em detalhes. Duas fotos foram baixadas com HTTP 200. O app foi testado no emulador contra essa instância. Nenhum deploy foi realizado; os novos contratos precisam ser publicados com o app.

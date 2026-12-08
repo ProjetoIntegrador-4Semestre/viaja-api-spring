@@ -35,6 +35,9 @@ public class GooglePlaceMapper {
         response.setState(component(place, List.of("administrative_area_level_1"), true));
         response.setCountry(component(place, List.of("country"), false));
         if (place.photos() != null && !place.photos().isEmpty()) {
+            response.setPhotos(place.photos().stream().filter(photo -> photo.name() != null).map(photo ->
+                    new PlaceResponse.Photo(photo.name(), photo.authorAttributions() == null ? List.of() :
+                            photo.authorAttributions().stream().map(author -> new PlaceResponse.Author(author.displayName(), author.uri())).toList(), photo.googleMapsUri())).toList());
             GooglePhoto photo = place.photos().get(0);
             response.setPhotoName(photo.name());
             if (photo.authorAttributions() != null && !photo.authorAttributions().isEmpty()) {
